@@ -76,6 +76,8 @@ details{margin-top:28px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 .note{font-size:14px;color:var(--mut)}
 .rodeo{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;line-height:1.3;color:var(--mut);margin:-4px 0 12px}.rodeo>span{flex:1}.rodeo.pick{flex-wrap:wrap}.rodeo b{color:var(--ink)}.rodeo .chips{width:100%}.rodeo .ib{min-height:36px;font-size:13px;white-space:nowrap;flex:none}
 .hist .warn{color:var(--bad)}
+.dq{display:flex;gap:6px;margin-top:6px}.dq button{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;min-height:36px;font:14px/1 var(--ff)}.dq button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.row{align-items:start}
 .edit-banner{background:var(--tag);color:#16181a;border-radius:10px;padding:8px 12px;margin-bottom:6px;font-weight:600}
 @media(max-width:600px){h1{font-size:26px}.tag input{font-size:36px}}
 @media(prefers-reduced-motion:no-preference){.it.new{animation:fl 1.2s ease-out}@keyframes fl{from{background:color-mix(in srgb,var(--tag) 45%,transparent)}to{background:transparent}}}
@@ -98,8 +100,8 @@ details{margin-top:28px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   <form class="card" id="f" autocomplete="off">
     <div id="editing"></div>
     <div class="row">
-      <div class="tag"><label for="vaca">Vaca nº</label><input id="vaca" inputmode="numeric" placeholder="0000" required list="dl-vacas"><datalist id="dl-vacas"></datalist></div>
-      <div><label for="fecha">Fecha</label><input id="fecha" type="date" required></div>
+      <div class="tag"><label for="vaca">Vaca nº</label><input id="vaca" inputmode="numeric" placeholder="0000" required list="dl-vacas" enterkeyhint="done"><datalist id="dl-vacas"></datalist></div>
+      <div><label for="fecha">Fecha</label><input id="fecha" type="date" required><div class="dq"><button type="button" data-d="0">Hoy</button><button type="button" data-d="1">Ayer</button></div></div>
     </div>
     <p class="hist" id="hist"></p>
     <div id="fields"></div>
@@ -113,7 +115,7 @@ details{margin-top:28px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   <div class="stats" id="stats"></div>
   <div class="bar">
     <input id="q" type="search" placeholder="Buscar vaca, toro…" aria-label="Buscar">
-    <button class="btn y" id="xls" type="button">Descargar Excel</button>
+    <button class="btn y" id="xls" type="button">Enviar Excel</button>
   </div>
   <div class="chips" id="filt" style="margin-top:10px"></div>
   <ul class="list" id="list"></ul>
@@ -136,7 +138,7 @@ const T={servicio:'Servicio',parto:'Parto',secado:'Secado',muerte:'Muerte',venta
 const fem=t=>t==='muerte'||t==='venta';
 const PL={servicio:'Servicios',parto:'Partos',secado:'Secados',muerte:'Muertes',venta:'Ventas'};
 const F={
-  servicio:[{k:'tipoServ',l:'Tipo de servicio',o:['IA','IATF','Toro']},{k:'toro',l:'Toro / pajuela',ph:'Nombre o código'},{k:'inseminador',l:'Inseminador',ph:'Opcional'}],
+  servicio:[{k:'tipoServ',l:'Tipo de servicio',o:['IA','IATF','Toro']},{k:'toro',l:'Toro',ph:'Otro toro…',sug:'toros'},{k:'semen',l:'Semen',o:['Convencional','Sexado']},{k:'inseminador',l:'Inseminador',ph:'Otro…',sug:'ins'}],
   parto:[{k:'tipoParto',l:'Tipo de parto',o:['Normal','Asistido','Distócico','Cesárea','Aborto']},{k:'sexo',l:'Cría',o:['Hembra','Macho','Mellizos']},{k:'estadoCria',l:'Estado de la cría',o:['Viva','Muerta']},{k:'caravanaCria',l:'Caravana de la cría',ph:'Opcional',num:1}],
   secado:[{k:'tratamiento',l:'Tratamiento',o:['Antibiótico + sellador','Solo antibiótico','Solo sellador','Sin tratamiento']}],
   muerte:[{k:'causa',l:'Causa',o:['Parto','Mastitis','Neumonía','Digestiva','Metabólica','Accidente','Desconocida','Otra']}],
@@ -157,10 +159,18 @@ let sticky={};try{sticky=JSON.parse(localStorage.getItem(KEY+'-sticky')||'{}')}c
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(recs));localStorage.setItem(KEY+'-sticky',JSON.stringify(sticky));return true}catch(e){return false}};
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 
+function sugList(kind){
+  const k=kind==='toros'?'toro':'inseminador',m=new Map();
+  const lim=addDays(today(),-400);
+  for(const r of recs)if(r.tipo==='servicio'&&r[k]&&r.fecha>=lim){const o=m.get(r[k])||{n:r[k],c:0,l:''};o.c+=3;if(r.fecha>o.l)o.l=r.fecha;m.set(r[k],o)}
+  for(const x of (rodeo&&rodeo[kind])||[]){const o=m.get(x.n)||{n:x.n,c:0,l:''};o.c+=x.c;if(x.l>o.l)o.l=x.l;m.set(x.n,o)}
+  return [...m.values()].sort((a,b)=>b.c-a.c).slice(0,kind==='toros'?10:6);
+}
+function sugChips(f){const L=sugList(f.sug);if(!L.length)return'';return`<div class="chips sug" data-k="${f.k}" data-free="1" style="margin-bottom:8px">${L.map(x=>`<button type="button" aria-pressed="${sel[f.k]===x.n}" data-v="${esc(x.n)}">${esc(x.n)}</button>`).join('')}</div>`}
 function renderFields(){
   $('#fields').innerHTML=F[tipo].map(f=>f.o
     ?`<span class="lab">${f.l}</span><div class="chips" data-k="${f.k}">${f.o.map(o=>`<button type="button" aria-pressed="${sel[f.k]===o}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`
-    :`<label for="x-${f.k}">${f.l}</label><input id="x-${f.k}" data-k="${f.k}" placeholder="${f.ph||''}" ${f.num?'inputmode="numeric"':''} value="${esc(sel[f.k]||'')}" list="dl-${f.k}"><datalist id="dl-${f.k}">${[...new Set(recs.filter(r=>r[f.k]).map(r=>r[f.k]))].slice(0,40).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('');
+    :`<label for="x-${f.k}">${f.l}</label>${f.sug?sugChips(f):''}<input id="x-${f.k}" data-k="${f.k}" placeholder="${f.ph||''}" ${f.num?'inputmode="numeric"':''} value="${esc(f.sug&&sugList(f.sug).some(x=>x.n===sel[f.k])?'':sel[f.k]||'')}" list="dl-${f.k}"><datalist id="dl-${f.k}">${[...new Set(recs.filter(r=>r[f.k]).map(r=>r[f.k]))].slice(0,40).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('');
   $('#save').textContent=editing?'Guardar cambios':'Guardar '+T[tipo].toLowerCase();
   $('#cancel').hidden=!editing;
   $('#editing').innerHTML=editing?`<div class="edit-banner">Editando ${T[tipo].toLowerCase()} de la vaca ${esc(sel.vaca||'')}</div>`:'';
@@ -172,8 +182,12 @@ function setTipo(t,keep){
   renderFields();hist();
 }
 $('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||editing)return;setTipo(b.dataset.t)});
-$('#fields').addEventListener('click',e=>{const b=e.target.closest('.chips button');if(!b)return;const k=b.parentElement.dataset.k;sel[k]=sel[k]===b.dataset.v?'':b.dataset.v;b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===sel[k]))});
-$('#fields').addEventListener('input',e=>{if(e.target.dataset.k)sel[e.target.dataset.k]=e.target.value.trim()});
+$('#fields').addEventListener('click',e=>{const b=e.target.closest('.chips button');if(!b)return;const k=b.parentElement.dataset.k;sel[k]=sel[k]===b.dataset.v?'':b.dataset.v;b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===sel[k]));
+  if(b.parentElement.dataset.free){const i=$('#x-'+k);if(i)i.value=''}
+  if(k==='toro'&&sel.toro){sel.semen=/sexad|sexed|\bsx\b|\(s\)/i.test(sel.toro)?'Sexado':(sel.semen||'Convencional');const c=$('[data-k=semen]');if(c)c.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===sel.semen))}
+  if(k==='tipoServ'&&sel.tipoServ==='Toro'){sel.semen='';sel.inseminador='';renderFields()}
+});
+$('#fields').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;sel[k]=e.target.value.trim();const c=$('.chips.sug[data-k='+k+']');if(c)c.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===sel[k]))});
 
 function cowEvents(v){return recs.filter(r=>r.vaca===v).sort((a,b)=>a.fecha<b.fecha?-1:a.fecha>b.fecha?1:a.creado<b.creado?-1:1)}
 function servNum(r){const ev=cowEvents(r.vaca);const a=animal(r.vaca);let n=(a&&a.sN&&isD(a.sFecha)&&(!isD(a.pFecha)||a.sFecha>a.pFecha)&&ev.length&&ev[0].fecha>a.sFecha)?+a.sN||0:0;for(const e of ev){if(e.tipo==='parto')n=0;if(e.tipo==='servicio')n++;if(e.id===r.id)return n}return n}
@@ -194,6 +208,9 @@ function hist(){
   el.innerHTML=lib+'Acá: '+(p.join(' · ')||ev.length+' registros');
 }
 $('#vaca').addEventListener('input',hist);
+const dq=()=>{const v=$('#fecha').value;$('.dq').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',v===addDays(today(),-b.dataset.d)))};
+$('.dq').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#fecha').value=addDays(today(),-b.dataset.d);dq()});
+$('#fecha').addEventListener('input',dq);
 
 function msg(t,err,id='#msg'){const m=$(id);m.textContent=t;m.className='msg'+(err?' err':'')}
 
@@ -218,7 +235,7 @@ $('#f').addEventListener('submit',e=>{
 $('#cancel').addEventListener('click',()=>{editing=null;$('#vaca').value='';$('#obs').value='';$('#fecha').value=today();setTipo(tipo);msg('')});
 
 function summary(r){
-  if(r.tipo==='servicio')return [r.tipoServ,r.toro,r.inseminador&&'insem. '+r.inseminador].filter(Boolean).join(' · ');
+  if(r.tipo==='servicio')return [r.tipoServ,r.toro,r.semen==='Sexado'&&'sexado',r.inseminador&&'insem. '+r.inseminador].filter(Boolean).join(' · ');
   if(r.tipo==='parto')return [r.tipoParto,r.sexo,r.estadoCria,r.caravanaCria&&'cría '+r.caravanaCria].filter(Boolean).join(' · ');
   if(r.tipo==='muerte')return r.causa||'';
   if(r.tipo==='venta')return [r.motivo,r.destino,r.kg&&r.kg+' kg'].filter(Boolean).join(' · ');
@@ -244,7 +261,7 @@ $('#q').addEventListener('input',()=>{shown=60;renderList()});
 $('#more').addEventListener('click',e=>{if(e.target.id==='mas'){shown+=100;renderList()}});
 $('#list').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const id=b.closest('li').dataset.id;const r=recs.find(x=>x.id===id);if(!r)return;
-  if(b.dataset.a==='ed'){editing=id;tipo=r.tipo;sel={};for(const f of F[tipo])sel[f.k]=r[f.k]||'';sel.vaca=r.vaca;$('#vaca').value=r.vaca;$('#fecha').value=r.fecha;$('#obs').value=r.obs||'';renderFields();hist();msg('');window.scrollTo({top:0,behavior:'smooth'})}
+  if(b.dataset.a==='ed'){editing=id;tipo=r.tipo;sel={};for(const f of F[tipo])sel[f.k]=r[f.k]||'';sel.vaca=r.vaca;$('#vaca').value=r.vaca;$('#fecha').value=r.fecha;dq();$('#obs').value=r.obs||'';renderFields();hist();msg('');window.scrollTo({top:0,behavior:'smooth'})}
   else{const i=recs.indexOf(r);recs.splice(i,1);lastDel=r;persist();renderList();toast(T[r.tipo]+' de la vaca '+r.vaca+(fem(r.tipo)?' borrada.':' borrado.'))}
 });
 let tt;function toast(t){$('#tmsg').textContent=t;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('#toast').hidden=true;lastDel=null},7000)}
@@ -257,13 +274,23 @@ function animal(v){if(!rodeo)return null;if(!idx){idx=new Map(rodeo.animales.map
 function renderRodeo(pick){
   const el=$('#rodeo');
   if(pick){el.className='rodeo pick';el.innerHTML='<span>¿Qué tambo cargo?</span><div class="chips">'+pick.map((t,i)=>`<button type="button" data-pick="${i}">${esc(t.nombre)} (${t.animales.length})</button>`).join('')+'</div>';el._pick=pick;return}
-  el.className='rodeo';el.innerHTML=rodeo?`<span><b>${esc(rodeo.nombre)}</b> · ${rodeo.animales.length} animales · libreta al ${fd(rodeo.fecha)}</span><button class="ib" type="button" data-r="load">Actualizar</button>`
+  el.className='rodeo';el.innerHTML=rodeo?`<span><b>${esc(rodeo.nombre)}</b> · ${rodeo.animales.length} animales${rodeo.toros&&rodeo.toros.length?' · '+rodeo.toros.length+' toros':''} · al ${fd(rodeo.fecha).slice(0,5)}</span><button class="ib" type="button" data-r="share">Pasar lista</button><button class="ib" type="button" data-r="load">Actualizar</button>`
     :`<span>Cargá las vacas de la libreta para que complete los números y muestre su historia.</span><button class="ib" type="button" data-r="load">Cargar vacas de la libreta</button>`;
   $('#dl-vacas').innerHTML=rodeo?rodeo.animales.slice(0,3000).map(a=>`<option value="${esc(a.rp)}">`).join(''):'';
 }
-function setRodeo(r){rodeo=r;idx=null;try{localStorage.setItem(KEY+'-rodeo',JSON.stringify(r))}catch(e){msg('No entró la lista en el teléfono.',1)}renderRodeo();hist();msg('Cargué '+r.animales.length+' animales de '+r.nombre+'.')}
-$('#rodeo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.r==='load')$('#rfile').click();if(b.dataset.pick!=null)setRodeo($('#rodeo')._pick[+b.dataset.pick])});
+function setRodeo(r){rodeo=r;idx=null;if(!editing)renderFields();try{localStorage.setItem(KEY+'-rodeo',JSON.stringify(r))}catch(e){msg('No entró la lista en el teléfono.',1)}renderRodeo();hist();msg('Cargué '+r.animales.length+' animales de '+r.nombre+'.')}
+$('#rodeo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.r==='load')$('#rfile').click();if(b.dataset.r==='share'&&rodeo)shareFile('vacas_'+rodeo.nombre.replace(/[^\w\- ()]+/g,'').trim()+'.json',JSON.stringify({app:'registro-tambo-rodeo',v:1,rodeo}),'application/json','#msg');if(b.dataset.pick!=null)setRodeo($('#rodeo')._pick[+b.dataset.pick])});
 const S=v=>v==null?null:String(v);
+const cleanSug=L=>(Array.isArray(L)?L:[]).filter(x=>x&&x.n).slice(0,40).map(x=>({n:String(x.n).slice(0,60),c:+x.c||1,l:isD(x.l)?x.l:''}));
+function sugFromHist(d,L){
+  const T2=new Map(),I2=new Map();const ref=isD(d&&d.fecha)?d.fecha:today();const lim=addDays(ref.slice(0,10),-400);
+  const add=(M,n,f)=>{n=String(n||'').trim();if(!n||/^celo$/i.test(n))return;const o=M.get(n)||{n,c:0,l:''};o.c++;if(f>o.l)o.l=f;M.set(n,o)};
+  const H=(d&&d.hist)||{};
+  for(const k in H){const ev=H[k]&&H[k].ev;if(!Array.isArray(ev))continue;for(const e of ev){if(!Array.isArray(e)||e[1]!=='S'||!isD(e[0])||e[0]<lim)continue;add(T2,e[2],e[0]);add(I2,e[3],e[0])}}
+  if(!T2.size)for(const a of L)if(a&&a.toro&&isD(a.sFecha)&&a.sFecha>=lim)add(T2,a.toro,a.sFecha);
+  const top=M=>[...M.values()].sort((a,b)=>b.c-a.c).slice(0,40);
+  return{toros:top(T2),ins:top(I2)};
+}
 $('#rfile').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{
@@ -271,9 +298,11 @@ $('#rfile').addEventListener('change',async e=>{
     if(buf[0]===0x1f&&buf[1]===0x8b){if(!window.DecompressionStream)throw new Error('Este navegador no abre el .gz. Usá Chrome.');txt=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
     else if(buf[0]===0x7b)txt=new TextDecoder().decode(buf);
     if(txt!=null){
-      const j=JSON.parse(txt);if(!j||!j.dbs)throw new Error('Ese archivo no es una copia de la libreta.');
+      const j=JSON.parse(txt);
+      if(j&&j.app==='registro-tambo-rodeo'&&j.rodeo&&Array.isArray(j.rodeo.animales)){const r=j.rodeo;setRodeo({nombre:S(r.nombre)||'Tambo',fecha:isD(r.fecha)?r.fecha:today(),desde:'lista',animales:r.animales.filter(a=>a&&a.rp!=null).map(a=>({rp:String(a.rp),cat:S(a.cat),estado:S(a.estado),pFecha:S(a.pFecha),pN:S(a.pN),sFecha:S(a.sFecha),sN:S(a.sN),toro:S(a.toro)})),toros:cleanSug(r.toros),ins:cleanSug(r.ins)});return}
+      if(!j||!j.dbs)throw new Error('Ese archivo no es una copia de la libreta.');
       const ts=(j.tambos||[]).map(t=>{const d=j.dbs[t.id];const L=d&&(Array.isArray(d.todos)&&d.todos.length?d.todos:d.animales)||[];
-        return{nombre:S(t.nombre||t.n||(d&&d.nombre))||'Tambo',fecha:isD(d&&d.fecha)?d.fecha:today(),desde:'copia de la libreta',animales:L.filter(a=>a&&a.rp!=null).map(a=>({rp:String(a.rp),cat:S(a.cat),estado:S(a.estado),pFecha:S(a.pFecha),pN:S(a.pN),sFecha:S(a.sFecha),sN:S(a.sN),toro:S(a.toro)}))}}).filter(t=>t.animales.length);
+        const sg=sugFromHist(d,L);return{toros:sg.toros,ins:sg.ins,nombre:S(t.nombre||t.n||(d&&d.nombre))||'Tambo',fecha:isD(d&&d.fecha)?d.fecha:today(),desde:'copia de la libreta',animales:L.filter(a=>a&&a.rp!=null).map(a=>({rp:String(a.rp),cat:S(a.cat),estado:S(a.estado),pFecha:S(a.pFecha),pN:S(a.pN),sFecha:S(a.sFecha),sN:S(a.sN),toro:S(a.toro)}))}}).filter(t=>t.animales.length);
       if(!ts.length)throw new Error('La copia no trae animales.');
       const mf=ts.filter(t=>/fajardo/i.test(t.nombre));
       if(ts.length===1)setRodeo(ts[0]);else{renderRodeo(mf.length?mf.concat(ts.filter(t=>!mf.includes(t))):ts);msg('')}
@@ -300,8 +329,8 @@ function buildXlsx(){
   const D=s=>s?pd(s):'';
   const nv=v=>/^\d+$/.test(v)?Number(v):v;
   const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,sheet(['Fecha','Vaca','Tipo','Toro / pajuela','Inseminador','Nº servicio','Parto previsto','Secado previsto','Observaciones'],
-    by('servicio').map(r=>[D(r.fecha),nv(r.vaca),r.tipoServ,r.toro,r.inseminador,servNum(r),D(addDays(r.fecha,283)),D(addDays(r.fecha,223)),r.obs]),[12,9,8,18,14,11,14,14,30]),'Servicios');
+  XLSX.utils.book_append_sheet(wb,sheet(['Fecha','Vaca','Tipo','Toro','Semen','Inseminador','Nº servicio','Parto previsto','Secado previsto','Observaciones'],
+    by('servicio').map(r=>[D(r.fecha),nv(r.vaca),r.tipoServ,r.toro,r.semen||'',r.inseminador,servNum(r),D(addDays(r.fecha,283)),D(addDays(r.fecha,223)),r.obs]),[12,9,8,18,12,14,11,14,14,30]),'Servicios');
   XLSX.utils.book_append_sheet(wb,sheet(['Fecha','Vaca','Tipo de parto','Cría','Estado cría','Caravana cría','Observaciones'],
     by('parto').map(r=>[D(r.fecha),nv(r.vaca),r.tipoParto,r.sexo,r.estadoCria,nv(r.caravanaCria||''),r.obs]),[12,9,14,10,11,13,30]),'Partos');
   XLSX.utils.book_append_sheet(wb,sheet(['Fecha','Vaca','Tratamiento','Observaciones'],
@@ -314,6 +343,10 @@ function buildXlsx(){
   XLSX.utils.book_append_sheet(wb,sheet(['Fecha','Vaca','Evento','Detalle','Observaciones'],all.map(r=>[D(r.fecha),nv(r.vaca),T[r.tipo],summary(r),r.obs]),[12,9,10,40,30]),'Todos');
   return XLSX.write(wb,{bookType:'xlsx',type:'array',cellDates:true});
 }
+async function shareFile(name,data,mime,mid){
+  if(!(window.claude)&&navigator.canShare){try{const f=new File([data],name,{type:mime});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});msg('Enviado: '+name,0,mid);return}}catch(e){if(e&&e.name==='AbortError')return}}
+  return saveFile(name,data,mime,mid);
+}
 async function saveFile(name,data,mime,mid){
   const c=window.claude&&await window.claude.use('downloads').catch(()=>null);
   if(c){try{await c.save({filename:name,data});msg('Archivo listo: '+name,0,mid)}catch(e){msg(e&&e.code==='declined'?'Descarga cancelada.':'No se pudo descargar en esta vista.',1,mid)}return}
@@ -323,7 +356,7 @@ async function saveFile(name,data,mime,mid){
 $('#xls').addEventListener('click',()=>{
   if(!recs.length){msg('No hay registros para exportar.',1);return}
   if(!window.XLSX){msg('El Excel todavía se está cargando, probá en un segundo.',1);return}
-  saveFile('tambo_'+today()+'.xlsx',buildXlsx(),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','#msg');
+  shareFile((rodeo?rodeo.nombre.replace(/[^\w\- ()]+/g,'').trim()+' ':'')+'registros '+today()+'.xlsx',buildXlsx(),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','#msg');
   $('#msg').scrollIntoView({block:'nearest'});
 });
 $('#bk').addEventListener('click',()=>saveFile('respaldo_tambo_'+today()+'.json',JSON.stringify({app:'libreta-tambo',v:1,registros:recs}),'application/json','#msg2'));
@@ -341,7 +374,7 @@ const net=()=>{const on=navigator.onLine;$('#net').textContent=on?'En línea':'S
 addEventListener('online',net);addEventListener('offline',net);net();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
-$('#fecha').value=today();
+$('#fecha').value=today();dq();
 renderRodeo();setTipo('servicio');renderList();
 if(!stOk)msg('Este navegador no deja guardar datos. Bajá el Excel antes de cerrar.',1);
 }
