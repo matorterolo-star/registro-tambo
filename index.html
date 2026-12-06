@@ -72,6 +72,8 @@ ul.list{list-style:none;margin:0;padding:0}
 .toast button{background:var(--tag);color:#16181a;border:0;border-radius:8px;padding:8px 12px;font-weight:700;min-height:40px}
 details{margin-top:28px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .note{font-size:14px;color:var(--mut)}
+.rodeo{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;font-size:14px;color:var(--mut);margin:0 0 12px}.rodeo b{color:var(--ink)}.rodeo .chips{width:100%}.rodeo .ib{min-height:40px}
+.hist .warn{color:var(--bad)}
 .edit-banner{background:var(--tag);color:#16181a;border-radius:10px;padding:8px 12px;margin-bottom:6px;font-weight:600}
 @media(max-width:600px){h1{font-size:26px}.tag input{font-size:36px}}
 @media(prefers-reduced-motion:no-preference){.it.new{animation:fl 1.2s ease-out}@keyframes fl{from{background:color-mix(in srgb,var(--tag) 45%,transparent)}to{background:transparent}}}
@@ -87,10 +89,12 @@ details{margin-top:28px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   </div>
 </header>
 <main>
+  <div class="rodeo" id="rodeo"></div>
+  <input type="file" id="rfile" accept=".gz,.json,.xlsx,.xls,.csv,application/gzip,application/json" hidden>
   <form class="card" id="f" autocomplete="off">
     <div id="editing"></div>
     <div class="row">
-      <div class="tag"><label for="vaca">Vaca nº</label><input id="vaca" inputmode="numeric" placeholder="0000" required></div>
+      <div class="tag"><label for="vaca">Vaca nº</label><input id="vaca" inputmode="numeric" placeholder="0000" required list="dl-vacas"><datalist id="dl-vacas"></datalist></div>
       <div><label for="fecha">Fecha</label><input id="fecha" type="date" required></div>
     </div>
     <p class="hist" id="hist"></p>
@@ -139,6 +143,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 let recs=[],tipo='servicio',sel={},editing=null,filt='todos',shown=60,lastDel=null,lastNew=null,stOk=true;
 try{recs=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){stOk=false}
+let rodeo=null;try{rodeo=JSON.parse(localStorage.getItem(KEY+'-rodeo')||'null')}catch(e){}
 let sticky={};try{sticky=JSON.parse(localStorage.getItem(KEY+'-sticky')||'{}')}catch(e){}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(recs));localStorage.setItem(KEY+'-sticky',JSON.stringify(sticky));return true}catch(e){return false}};
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
@@ -162,18 +167,21 @@ $('#fields').addEventListener('click',e=>{const b=e.target.closest('.chips butto
 $('#fields').addEventListener('input',e=>{if(e.target.dataset.k)sel[e.target.dataset.k]=e.target.value.trim()});
 
 function cowEvents(v){return recs.filter(r=>r.vaca===v).sort((a,b)=>a.fecha<b.fecha?-1:a.fecha>b.fecha?1:a.creado<b.creado?-1:1)}
-function servNum(r){const ev=cowEvents(r.vaca);let n=0;for(const e of ev){if(e.tipo==='parto')n=0;if(e.tipo==='servicio')n++;if(e.id===r.id)return n}return n}
+function servNum(r){const ev=cowEvents(r.vaca);const a=animal(r.vaca);let n=(a&&a.sN&&isD(a.sFecha)&&(!isD(a.pFecha)||a.sFecha>a.pFecha)&&ev.length&&ev[0].fecha>a.sFecha)?+a.sN||0:0;for(const e of ev){if(e.tipo==='parto')n=0;if(e.tipo==='servicio')n++;if(e.id===r.id)return n}return n}
 function hist(){
   const v=$('#vaca').value.trim();const el=$('#hist');
   if(!v){el.textContent='';return}
-  const ev=cowEvents(v);
-  if(!ev.length){el.innerHTML='Vaca <b>'+esc(v)+'</b>: sin registros anteriores.';return}
+  const ev=cowEvents(v);const a=animal(v);
+  let lib='';
+  if(rodeo&&!a)lib='<span class="warn">No está en la lista de '+esc(rodeo.nombre)+'.</span> ';
+  if(a){const q=[];if(a.cat)q.push(esc(a.cat));if(isD(a.pFecha))q.push('parto'+(a.pN?' '+esc(a.pN):'')+' <b>'+fd(a.pFecha)+'</b>');if(isD(a.sFecha)&&(!isD(a.pFecha)||a.sFecha>a.pFecha))q.push((a.sN?esc(a.sN)+'º ':'')+'servicio <b>'+fd(a.sFecha)+'</b>'+(a.toro?' ('+esc(a.toro)+')':''));lib='En la libreta: '+(q.join(' · ')||'sin eventos')+'. '}
+  if(!ev.length){el.innerHTML=lib||('Vaca <b>'+esc(v)+'</b>: sin registros anteriores.');return}
   const lp=[...ev].reverse().find(e=>e.tipo==='parto'),ls=[...ev].reverse().find(e=>e.tipo==='servicio'),lsec=[...ev].reverse().find(e=>e.tipo==='secado');
   const p=[];
   if(lp)p.push('último parto <b>'+fd(lp.fecha)+'</b>');
   if(ls&&(!lp||ls.fecha>=lp.fecha)){p.push(servNum(ls)+'º servicio <b>'+fd(ls.fecha)+'</b>'+(ls.toro?' ('+esc(ls.toro)+')':'')+', parto previsto <b>'+fd(addDays(ls.fecha,283))+'</b>')}
   if(lsec&&(!lp||lsec.fecha>=lp.fecha))p.push('secada <b>'+fd(lsec.fecha)+'</b>');
-  el.innerHTML='Vaca <b>'+esc(v)+'</b>: '+(p.join(' · ')||ev.length+' registros');
+  el.innerHTML=lib+'Acá: '+(p.join(' · ')||ev.length+' registros');
 }
 $('#vaca').addEventListener('input',hist);
 
@@ -230,6 +238,45 @@ $('#list').addEventListener('click',e=>{
 let tt;function toast(t){$('#tmsg').textContent=t;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('#toast').hidden=true;lastDel=null},7000)}
 $('#undo').addEventListener('click',()=>{if(lastDel){recs.push(lastDel);lastNew=lastDel.id;lastDel=null;persist();renderList()}$('#toast').hidden=true});
 
+/* ---- vacas de la libreta ---- */
+const isD=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d/.test(x);
+let idx=null;
+function animal(v){if(!rodeo)return null;if(!idx){idx=new Map(rodeo.animales.map(a=>[a.rp,a]))}return idx.get(v)||null}
+function renderRodeo(pick){
+  const el=$('#rodeo');
+  if(pick){el.innerHTML='<span>¿Qué tambo cargo?</span><div class="chips">'+pick.map((t,i)=>`<button type="button" data-pick="${i}">${esc(t.nombre)} (${t.animales.length})</button>`).join('')+'</div>';el._pick=pick;return}
+  el.innerHTML=rodeo?`<span>Vacas de <b>${esc(rodeo.nombre)}</b>: ${rodeo.animales.length} (${esc(rodeo.desde)} del ${fd(rodeo.fecha)})</span><button class="ib" type="button" data-r="load">Actualizar</button>`
+    :`<span>Cargá las vacas de la libreta para que complete los números y muestre su historia.</span><button class="ib" type="button" data-r="load">Cargar vacas de la libreta</button>`;
+  $('#dl-vacas').innerHTML=rodeo?rodeo.animales.slice(0,3000).map(a=>`<option value="${esc(a.rp)}">`).join(''):'';
+}
+function setRodeo(r){rodeo=r;idx=null;try{localStorage.setItem(KEY+'-rodeo',JSON.stringify(r))}catch(e){msg('No entró la lista en el teléfono.',1)}renderRodeo();hist();msg('Cargué '+r.animales.length+' animales de '+r.nombre+'.')}
+$('#rodeo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.r==='load')$('#rfile').click();if(b.dataset.pick!=null)setRodeo($('#rodeo')._pick[+b.dataset.pick])});
+const S=v=>v==null?null:String(v);
+$('#rfile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const buf=new Uint8Array(await f.arrayBuffer());let txt=null;
+    if(buf[0]===0x1f&&buf[1]===0x8b){if(!window.DecompressionStream)throw new Error('Este navegador no abre el .gz. Usá Chrome.');txt=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+    else if(buf[0]===0x7b)txt=new TextDecoder().decode(buf);
+    if(txt!=null){
+      const j=JSON.parse(txt);if(!j||!j.dbs)throw new Error('Ese archivo no es una copia de la libreta.');
+      const ts=(j.tambos||[]).map(t=>{const d=j.dbs[t.id];const L=d&&(Array.isArray(d.todos)&&d.todos.length?d.todos:d.animales)||[];
+        return{nombre:S(t.nombre||t.n||(d&&d.nombre))||'Tambo',fecha:isD(d&&d.fecha)?d.fecha:today(),desde:'copia de la libreta',animales:L.filter(a=>a&&a.rp!=null).map(a=>({rp:String(a.rp),cat:S(a.cat),estado:S(a.estado),pFecha:S(a.pFecha),pN:S(a.pN),sFecha:S(a.sFecha),sN:S(a.sN),toro:S(a.toro)}))}}).filter(t=>t.animales.length);
+      if(!ts.length)throw new Error('La copia no trae animales.');
+      const mf=ts.filter(t=>/fajardo/i.test(t.nombre));
+      if(ts.length===1)setRodeo(ts[0]);else{renderRodeo(mf.length?mf.concat(ts.filter(t=>!mf.includes(t))):ts);msg('')}
+      return;
+    }
+    if(!window.XLSX)throw new Error('Esperá un segundo y probá de nuevo.');
+    const wb=XLSX.read(buf,{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false});
+    let hr=-1,col=-1;for(let i=0;i<Math.min(rows.length,30)&&hr<0;i++){const c=(rows[i]||[]).findIndex(x=>/^(caravana|rp|vaca|n[ºo°]? ?vaca)$/i.test(String(x||'').trim()));if(c>=0){hr=i;col=c}}
+    if(hr<0)throw new Error('No encontré una columna "Caravana" en el Excel.');
+    const seen=new Set(),L=[];for(const r of rows.slice(hr+1)){const v=String((r||[])[col]??'').trim();if(v&&!seen.has(v)){seen.add(v);L.push({rp:v})}}
+    if(!L.length)throw new Error('El Excel no trae caravanas.');
+    setRodeo({nombre:f.name.replace(/\.(xlsx|xls|csv)$/i,''),fecha:today(),desde:'Excel',animales:L});
+  }catch(err){msg(err&&err.message?err.message:'No pude leer ese archivo.',1)}
+});
+
 /* ---- Excel ---- */
 function sheet(head,rows,widths){
   const ws=XLSX.utils.aoa_to_sheet([head,...rows],{cellDates:true,dateNF:'dd/mm/yyyy'});
@@ -279,7 +326,7 @@ addEventListener('online',net);addEventListener('offline',net);net();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 $('#fecha').value=today();
-setTipo('servicio');renderList();
+renderRodeo();setTipo('servicio');renderList();
 if(!stOk)msg('Este navegador no deja guardar datos. Bajá el Excel antes de cerrar.',1);
 }
 </script>
