@@ -76,6 +76,9 @@ details{margin-top:28px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 .note{font-size:14px;color:var(--mut)}
 .rodeo{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;line-height:1.3;color:var(--mut);margin:-4px 0 12px}.rodeo>span{flex:1}.rodeo.pick{flex-wrap:wrap}.rodeo b{color:var(--ink)}.rodeo .chips{width:100%}.rodeo .ib{min-height:36px;font-size:13px;white-space:nowrap;flex:none}
 .hist .warn{color:var(--bad)}
+.row.one{grid-template-columns:minmax(0,1fr)}
+.jbar{display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 10px 10px 14px;margin-bottom:10px}.jbar span{flex:1;font-size:15px;line-height:1.3}.jbar small{display:block;opacity:.75;font-size:13px}.jbar button{background:var(--tag);color:#16181a;border:0;border-radius:10px;min-height:44px;padding:0 14px;font:600 15px/1 var(--ff)}
+.jcard{border:2px solid var(--ink);margin-bottom:10px}.jcard h3{margin:0 0 2px;font-size:20px}.jcard .note{margin:0}
 .dq{display:flex;gap:6px;margin-top:6px}.dq button{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;min-height:36px;font:14px/1 var(--ff)}.dq button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .row{align-items:start}
 .edit-banner{background:var(--tag);color:#16181a;border-radius:10px;padding:8px 12px;margin-bottom:6px;font-weight:600}
@@ -97,11 +100,12 @@ details{margin-top:28px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <main>
   <div class="rodeo" id="rodeo"></div>
   <input type="file" id="rfile" accept=".gz,.json,.xlsx,.xls,.csv,application/gzip,application/json" hidden>
+  <div id="jor"></div>
   <form class="card" id="f" autocomplete="off">
     <div id="editing"></div>
-    <div class="row">
+    <div class="row" id="vrow">
       <div class="tag"><label for="vaca">Vaca nº</label><input id="vaca" inputmode="numeric" placeholder="0000" required list="dl-vacas" enterkeyhint="done"><datalist id="dl-vacas"></datalist></div>
-      <div><label for="fecha">Fecha</label><input id="fecha" type="date" required><div class="dq"><button type="button" data-d="0">Hoy</button><button type="button" data-d="1">Ayer</button></div></div>
+      <div id="fbox"><label for="fecha">Fecha</label><input id="fecha" type="date" required><div class="dq" id="fdq"><button type="button" data-d="0">Hoy</button><button type="button" data-d="1">Ayer</button></div></div>
     </div>
     <p class="hist" id="hist"></p>
     <div id="fields"></div>
@@ -155,6 +159,10 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 let recs=[],tipo='servicio',sel={},editing=null,filt='todos',shown=60,lastDel=null,lastNew=null,stOk=true;
 try{recs=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){stOk=false}
 let rodeo=null;try{rodeo=JSON.parse(localStorage.getItem(KEY+'-rodeo')||'null')}catch(e){}
+let jor=null;try{jor=JSON.parse(localStorage.getItem(KEY+'-jor')||'null')}catch(e){}
+let jorOpen=!jor||jor.dia!==today();
+if(jor&&jorOpen)jor.fecha=today();
+const saveJor=()=>{try{localStorage.setItem(KEY+'-jor',JSON.stringify(jor))}catch(e){}};
 let sticky={};try{sticky=JSON.parse(localStorage.getItem(KEY+'-sticky')||'{}')}catch(e){}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(recs));localStorage.setItem(KEY+'-sticky',JSON.stringify(sticky));return true}catch(e){return false}};
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
@@ -167,15 +175,54 @@ function sugList(kind){
   return [...m.values()].sort((a,b)=>b.c-a.c).slice(0,kind==='toros'?10:6);
 }
 function sugChips(f){const L=sugList(f.sug);if(!L.length)return'';return`<div class="chips sug" data-k="${f.k}" data-free="1" style="margin-bottom:8px">${L.map(x=>`<button type="button" aria-pressed="${sel[f.k]===x.n}" data-v="${esc(x.n)}">${esc(x.n)}</button>`).join('')}</div>`}
+function jMode(){return tipo==='servicio'&&!editing}
 function renderFields(){
-  $('#fields').innerHTML=F[tipo].map(f=>f.o
+  const jm=jMode();
+  $('#fbox').hidden=jm;$('#vrow').classList.toggle('one',jm);$('#f').hidden=jm&&jorOpen;renderJor();
+  const FL=jm?F.servicio.filter(f=>f.k==='toro'||(f.k==='semen'&&jor&&jor.tipoServ!=='Toro')):F[tipo];
+  $('#fields').innerHTML=FL.map(f=>f.o
     ?`<span class="lab">${f.l}</span><div class="chips" data-k="${f.k}">${f.o.map(o=>`<button type="button" aria-pressed="${sel[f.k]===o}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`
     :`<label for="x-${f.k}">${f.l}</label>${f.sug?sugChips(f):''}<input id="x-${f.k}" data-k="${f.k}" placeholder="${f.ph||''}" ${f.num?'inputmode="numeric"':''} value="${esc(f.sug&&sugList(f.sug).some(x=>x.n===sel[f.k])?'':sel[f.k]||'')}" list="dl-${f.k}"><datalist id="dl-${f.k}">${[...new Set(recs.filter(r=>r[f.k]).map(r=>r[f.k]))].slice(0,40).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('');
-  $('#save').textContent=editing?'Guardar cambios':'Guardar '+T[tipo].toLowerCase();
+  $('#save').textContent=editing?'Guardar cambios':jm?'Guardar vaca':'Guardar '+T[tipo].toLowerCase();
   $('#cancel').hidden=!editing;
   $('#editing').innerHTML=editing?`<div class="edit-banner">Editando ${T[tipo].toLowerCase()} de la vaca ${esc(sel.vaca||'')}</div>`:'';
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tipo));
 }
+const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+function renderJor(){
+  const el=$('#jor');
+  if(!jMode()){el.innerHTML='';return}
+  if(jorOpen){
+    const j=el._j||(jor?Object.assign({},jor):{fecha:today(),tipoServ:'IA',inseminador:''});
+    const ins=sugList('ins');
+    el.innerHTML=`<div class="card jcard"><h3>Jornada de servicios</h3><p class="note">Elegí una vez el día, el tipo y el inseminador. Después cargás las vacas una atrás de otra.</p>
+      <label for="j-fecha">Día</label><input id="j-fecha" type="date" value="${esc(j.fecha)}" max="${today()}"><div class="dq" id="jdq"><button type="button" data-jd="0" aria-pressed="${j.fecha===today()}">Hoy</button><button type="button" data-jd="1" aria-pressed="${j.fecha===addDays(today(),-1)}">Ayer</button></div>
+      <span class="lab">Tipo de servicio</span><div class="chips" data-jk="tipoServ">${['IA','IATF','Toro'].map(o=>`<button type="button" data-v="${o}" aria-pressed="${j.tipoServ===o}">${o}</button>`).join('')}</div>
+      ${j.tipoServ==='Toro'?'':`<label for="j-ins">Inseminador</label>${ins.length?`<div class="chips sug" data-jk="inseminador" style="margin-bottom:8px">${ins.map(x=>`<button type="button" data-v="${esc(x.n)}" aria-pressed="${j.inseminador===x.n}">${esc(x.n)}</button>`).join('')}</div>`:''}<input id="j-ins" placeholder="${ins.length?'Otro…':'Nombre'}" value="${esc(ins.some(x=>x.n===j.inseminador)?'':j.inseminador||'')}">`}
+      <div class="acts"><button class="btn big y" type="button" data-j="ok">Empezar a cargar vacas</button></div><p class="msg err" id="jmsg"></p></div>`;
+    el._j=j;return;
+  }
+  el._j=null;
+  const d=pd(jor.fecha),n=recs.filter(r=>r.tipo==='servicio'&&r.fecha===jor.fecha).length;
+  el.innerHTML=`<div class="jbar"><span><b>${jor.fecha===today()?'Hoy':jor.fecha===addDays(today(),-1)?'Ayer':DIAS[d.getDay()]} ${fd(jor.fecha).slice(0,5)}</b> · ${esc(jor.tipoServ)}${jor.inseminador?' · '+esc(jor.inseminador):''}<small>${n} ${n===1?'servicio cargado':'servicios cargados'} ese día</small></span><button type="button" data-j="edit">Cambiar</button></div>`;
+}
+$('#jor').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const j=$('#jor')._j;
+  if(b.dataset.j==='edit'){jorOpen=true;renderFields();window.scrollTo({top:0});return}
+  if(b.dataset.jd!=null){j.fecha=addDays(today(),-b.dataset.jd);renderJor();return}
+  const k=b.parentElement.dataset.jk;
+  if(k){j[k]=j[k]===b.dataset.v&&k==='inseminador'?'':b.dataset.v;if(k==='tipoServ'&&j.tipoServ==='Toro')j.inseminador='';renderJor();return}
+  if(b.dataset.j==='ok'){
+    if(!isD(j.fecha)){$('#jmsg').textContent='Falta el día.';return}
+    if(j.fecha>today()){$('#jmsg').textContent='El día es posterior a hoy.';return}
+    if(!j.tipoServ){$('#jmsg').textContent='Elegí el tipo de servicio.';return}
+    jor={fecha:j.fecha,tipoServ:j.tipoServ,inseminador:j.tipoServ==='Toro'?'':(j.inseminador||''),dia:today()};saveJor();jorOpen=false;
+    renderFields();hist();$('#vaca').focus();
+  }
+});
+$('#jor').addEventListener('input',e=>{const j=$('#jor')._j;if(!j)return;
+  if(e.target.id==='j-fecha'){j.fecha=e.target.value;$('#jdq').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',j.fecha===addDays(today(),-x.dataset.jd)))}
+  if(e.target.id==='j-ins'){j.inseminador=e.target.value.trim();$('#jor').querySelectorAll('[data-jk=inseminador] button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===j.inseminador))}});
 function setTipo(t,keep){
   tipo=t;
   if(!keep){sel=Object.assign({},sticky[t]||{});}
@@ -208,16 +255,19 @@ function hist(){
   el.innerHTML=lib+'Acá: '+(p.join(' · ')||ev.length+' registros');
 }
 $('#vaca').addEventListener('input',hist);
-const dq=()=>{const v=$('#fecha').value;$('.dq').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',v===addDays(today(),-b.dataset.d)))};
-$('.dq').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#fecha').value=addDays(today(),-b.dataset.d);dq()});
+const dq=()=>{const v=$('#fecha').value;$('#fdq').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',v===addDays(today(),-b.dataset.d)))};
+$('#fdq').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#fecha').value=addDays(today(),-b.dataset.d);dq()});
 $('#fecha').addEventListener('input',dq);
 
 function msg(t,err,id='#msg'){const m=$(id);m.textContent=t;m.className='msg'+(err?' err':'')}
 
 $('#f').addEventListener('submit',e=>{
   e.preventDefault();
-  const vaca=$('#vaca').value.trim(),fecha=$('#fecha').value;
+  const jm=jMode();if(jm){sel.tipoServ=jor.tipoServ;sel.inseminador=jor.inseminador;if(jor.tipoServ==='Toro')sel.semen=''}
+  const vaca=$('#vaca').value.trim(),fecha=jm?jor.fecha:$('#fecha').value;
   if(!vaca){msg('Falta el número de vaca.',1);$('#vaca').focus();return}
+  if(jm&&!editing&&recs.some(r=>r.tipo==='servicio'&&r.vaca===vaca&&r.fecha===fecha)&&$('#save').dataset.dup!==vaca){$('#save').dataset.dup=vaca;msg('La vaca '+vaca+' ya tiene un servicio ese día. Tocá Guardar de nuevo para cargarlo igual.',1);return}
+  delete $('#save').dataset.dup;
   if(!fecha){msg('Falta la fecha.',1);return}
   if(fecha>today()){msg('La fecha es posterior a hoy. Revisala.',1);return}
   const rec={tipo,vaca,fecha,obs:$('#obs').value.trim()};
