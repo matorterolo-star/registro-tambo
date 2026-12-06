@@ -142,7 +142,7 @@ const T={servicio:'Servicio',parto:'Parto',secado:'Secado',muerte:'Muerte',venta
 const fem=t=>t==='muerte'||t==='venta';
 const PL={servicio:'Servicios',parto:'Partos',secado:'Secados',muerte:'Muertes',venta:'Ventas'};
 const F={
-  servicio:[{k:'tipoServ',l:'Tipo de servicio',o:['IA','IATF','Toro']},{k:'toro',l:'Toro',ph:'Otro toro…',sug:'toros'},{k:'semen',l:'Semen',o:['Convencional','Sexado']},{k:'inseminador',l:'Inseminador',ph:'Otro…',sug:'ins'}],
+  servicio:[{k:'tipoServ',l:'Tipo de servicio',o:['IA','IATF','Toro']},{k:'toro',l:'Toro',ph:'Nombre o código',sug:'toros'},{k:'semen',l:'Semen',o:['Convencional','Sexado']},{k:'inseminador',l:'Inseminador',ph:'Nombre',sug:'ins'}],
   parto:[{k:'tipoParto',l:'Tipo de parto',o:['Normal','Asistido','Distócico','Cesárea','Aborto']},{k:'sexo',l:'Cría',o:['Hembra','Macho','Mellizos']},{k:'estadoCria',l:'Estado de la cría',o:['Viva','Muerta']},{k:'caravanaCria',l:'Caravana de la cría',ph:'Opcional',num:1}],
   secado:[{k:'tratamiento',l:'Tratamiento',o:['Antibiótico + sellador','Solo antibiótico','Solo sellador','Sin tratamiento']}],
   muerte:[{k:'causa',l:'Causa',o:['Parto','Mastitis','Neumonía','Digestiva','Metabólica','Accidente','Desconocida','Otra']}],
@@ -163,6 +163,8 @@ let jor=null;try{jor=JSON.parse(localStorage.getItem(KEY+'-jor')||'null')}catch(
 let jorOpen=!jor||jor.dia!==today();
 if(jor&&jorOpen)jor.fecha=today();
 const saveJor=()=>{try{localStorage.setItem(KEY+'-jor',JSON.stringify(jor))}catch(e){}};
+let cat={toros:[],ins:[]};try{cat=Object.assign(cat,JSON.parse(localStorage.getItem(KEY+'-cat')||'{}'))}catch(e){}
+function remember(kind,n){n=String(n||'').trim();if(!n)return;const L=cat[kind];const i=L.findIndex(x=>x.toLowerCase()===n.toLowerCase());if(i>=0)L.splice(i,1);L.unshift(n);cat[kind]=L.slice(0,40);try{localStorage.setItem(KEY+'-cat',JSON.stringify(cat))}catch(e){}}
 let sticky={};try{sticky=JSON.parse(localStorage.getItem(KEY+'-sticky')||'{}')}catch(e){}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(recs));localStorage.setItem(KEY+'-sticky',JSON.stringify(sticky));return true}catch(e){return false}};
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
@@ -171,6 +173,7 @@ function sugList(kind){
   const k=kind==='toros'?'toro':'inseminador',m=new Map();
   const lim=addDays(today(),-400);
   for(const r of recs)if(r.tipo==='servicio'&&r[k]&&r.fecha>=lim){const o=m.get(r[k])||{n:r[k],c:0,l:''};o.c+=3;if(r.fecha>o.l)o.l=r.fecha;m.set(r[k],o)}
+  (cat[kind]||[]).forEach((n,i)=>{const o=m.get(n)||{n,c:0,l:''};o.c+=Math.max(1,6-i);m.set(n,o)});
   for(const x of (rodeo&&rodeo[kind])||[]){const o=m.get(x.n)||{n:x.n,c:0,l:''};o.c+=x.c;if(x.l>o.l)o.l=x.l;m.set(x.n,o)}
   return [...m.values()].sort((a,b)=>b.c-a.c).slice(0,kind==='toros'?10:6);
 }
@@ -182,7 +185,7 @@ function renderFields(){
   const FL=jm?F.servicio.filter(f=>f.k==='toro'||(f.k==='semen'&&jor&&jor.tipoServ!=='Toro')):F[tipo];
   $('#fields').innerHTML=FL.map(f=>f.o
     ?`<span class="lab">${f.l}</span><div class="chips" data-k="${f.k}">${f.o.map(o=>`<button type="button" aria-pressed="${sel[f.k]===o}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`
-    :`<label for="x-${f.k}">${f.l}</label>${f.sug?sugChips(f):''}<input id="x-${f.k}" data-k="${f.k}" placeholder="${f.ph||''}" ${f.num?'inputmode="numeric"':''} value="${esc(f.sug&&sugList(f.sug).some(x=>x.n===sel[f.k])?'':sel[f.k]||'')}" list="dl-${f.k}"><datalist id="dl-${f.k}">${[...new Set(recs.filter(r=>r[f.k]).map(r=>r[f.k]))].slice(0,40).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('');
+    :`<label for="x-${f.k}">${f.l}</label><input id="x-${f.k}" data-k="${f.k}" placeholder="${f.ph||''}" ${f.num?'inputmode="numeric"':''} value="${esc(sel[f.k]||'')}" list="dl-${f.k}"><datalist id="dl-${f.k}">${(f.sug?sugList(f.sug).map(x=>x.n):[...new Set(recs.filter(r=>r[f.k]).map(r=>r[f.k]))].slice(0,40)).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('');
   $('#save').textContent=editing?'Guardar cambios':jm?'Guardar vaca':'Guardar '+T[tipo].toLowerCase();
   $('#cancel').hidden=!editing;
   $('#editing').innerHTML=editing?`<div class="edit-banner">Editando ${T[tipo].toLowerCase()} de la vaca ${esc(sel.vaca||'')}</div>`:'';
@@ -193,12 +196,16 @@ function renderJor(){
   const el=$('#jor');
   if(!jMode()){el.innerHTML='';return}
   if(jorOpen){
-    const j=el._j||(jor?Object.assign({},jor):{fecha:today(),tipoServ:'IA',inseminador:''});
+    const j=el._j||(jor?Object.assign({},jor,{fecha:jor.dia===today()?jor.fecha:today(),toro:(sticky.servicio||{}).toro||jor.toro||'',semen:(sticky.servicio||{}).semen||jor.semen||'Convencional'}):{fecha:today(),tipoServ:'IA',inseminador:'',toro:'',semen:'Convencional'});
+    const tor=sugList('toros');
     const ins=sugList('ins');
-    el.innerHTML=`<div class="card jcard"><h3>Jornada de servicios</h3><p class="note">Elegí una vez el día, el tipo y el inseminador. Después cargás las vacas una atrás de otra.</p>
+    el.innerHTML=`<div class="card jcard"><h3>Jornada de servicios</h3><p class="note">Elegí una vez el día, el tipo, el inseminador y el toro. Después cargás las vacas una atrás de otra.</p>
       <label for="j-fecha">Día</label><input id="j-fecha" type="date" value="${esc(j.fecha)}" max="${today()}"><div class="dq" id="jdq"><button type="button" data-jd="0" aria-pressed="${j.fecha===today()}">Hoy</button><button type="button" data-jd="1" aria-pressed="${j.fecha===addDays(today(),-1)}">Ayer</button></div>
       <span class="lab">Tipo de servicio</span><div class="chips" data-jk="tipoServ">${['IA','IATF','Toro'].map(o=>`<button type="button" data-v="${o}" aria-pressed="${j.tipoServ===o}">${o}</button>`).join('')}</div>
-      ${j.tipoServ==='Toro'?'':`<label for="j-ins">Inseminador</label>${ins.length?`<div class="chips sug" data-jk="inseminador" style="margin-bottom:8px">${ins.map(x=>`<button type="button" data-v="${esc(x.n)}" aria-pressed="${j.inseminador===x.n}">${esc(x.n)}</button>`).join('')}</div>`:''}<input id="j-ins" placeholder="${ins.length?'Otro…':'Nombre'}" value="${esc(ins.some(x=>x.n===j.inseminador)?'':j.inseminador||'')}">`}
+      ${j.tipoServ==='Toro'?'':`<label for="j-ins">Inseminador</label><input id="j-ins" placeholder="Nombre" list="jl-ins" value="${esc(j.inseminador||'')}"><datalist id="jl-ins">${ins.map(x=>`<option value="${esc(x.n)}">`).join('')}</datalist>`}
+      <label for="j-toro">Toro</label><input id="j-toro" placeholder="Nombre o código" list="jl-toro" value="${esc(j.toro||'')}"><datalist id="jl-toro">${tor.map(x=>`<option value="${esc(x.n)}">`).join('')}</datalist>
+      ${j.tipoServ==='Toro'?'':`<span class="lab">Semen</span><div class="chips" data-jk="semen">${['Convencional','Sexado'].map(o=>`<button type="button" data-v="${o}" aria-pressed="${j.semen===o}">${o}</button>`).join('')}</div>`}
+      <p class="note" style="margin-top:10px">Los nombres quedan guardados: la próxima vez aparecen escritos y, al empezar a escribir otro, se completan solos. El toro se puede cambiar en cada vaca.</p>
       <div class="acts"><button class="btn big y" type="button" data-j="ok">Empezar a cargar vacas</button></div><p class="msg err" id="jmsg"></p></div>`;
     el._j=j;return;
   }
@@ -211,17 +218,20 @@ $('#jor').addEventListener('click',e=>{
   if(b.dataset.j==='edit'){jorOpen=true;renderFields();window.scrollTo({top:0});return}
   if(b.dataset.jd!=null){j.fecha=addDays(today(),-b.dataset.jd);renderJor();return}
   const k=b.parentElement.dataset.jk;
-  if(k){j[k]=j[k]===b.dataset.v&&k==='inseminador'?'':b.dataset.v;if(k==='tipoServ'&&j.tipoServ==='Toro')j.inseminador='';renderJor();return}
+  if(k){j[k]=j[k]===b.dataset.v&&(k==='inseminador'||k==='toro')?'':b.dataset.v;if(k==='toro'&&j.toro&&/sexad|sexed|\bsx\b|\(s\)/i.test(j.toro))j.semen='Sexado';if(k==='tipoServ'&&j.tipoServ==='Toro')j.inseminador='';renderJor();return}
   if(b.dataset.j==='ok'){
     if(!isD(j.fecha)){$('#jmsg').textContent='Falta el día.';return}
     if(j.fecha>today()){$('#jmsg').textContent='El día es posterior a hoy.';return}
     if(!j.tipoServ){$('#jmsg').textContent='Elegí el tipo de servicio.';return}
-    jor={fecha:j.fecha,tipoServ:j.tipoServ,inseminador:j.tipoServ==='Toro'?'':(j.inseminador||''),dia:today()};saveJor();jorOpen=false;
+    jor={fecha:j.fecha,tipoServ:j.tipoServ,inseminador:j.tipoServ==='Toro'?'':(j.inseminador||''),toro:j.toro||'',semen:j.tipoServ==='Toro'?'':(j.semen||''),dia:today()};saveJor();jorOpen=false;
+    remember('ins',jor.inseminador);remember('toros',jor.toro);
+    sticky.servicio=Object.assign({},sticky.servicio,{toro:jor.toro,semen:jor.semen});sel.toro=jor.toro;sel.semen=jor.semen;persist();
     renderFields();hist();$('#vaca').focus();
   }
 });
 $('#jor').addEventListener('input',e=>{const j=$('#jor')._j;if(!j)return;
   if(e.target.id==='j-fecha'){j.fecha=e.target.value;$('#jdq').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',j.fecha===addDays(today(),-x.dataset.jd)))}
+  if(e.target.id==='j-toro'){j.toro=e.target.value.trim();if(/sexad|sexed|\bsx\b|\(s\)/i.test(j.toro)&&j.semen!=='Sexado'){j.semen='Sexado';$('#jor').querySelectorAll('[data-jk=semen] button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v==='Sexado'))}$('#jor').querySelectorAll('[data-jk=toro] button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===j.toro))}
   if(e.target.id==='j-ins'){j.inseminador=e.target.value.trim();$('#jor').querySelectorAll('[data-jk=inseminador] button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===j.inseminador))}});
 function setTipo(t,keep){
   tipo=t;
@@ -234,7 +244,7 @@ $('#fields').addEventListener('click',e=>{const b=e.target.closest('.chips butto
   if(k==='toro'&&sel.toro){sel.semen=/sexad|sexed|\bsx\b|\(s\)/i.test(sel.toro)?'Sexado':(sel.semen||'Convencional');const c=$('[data-k=semen]');if(c)c.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===sel.semen))}
   if(k==='tipoServ'&&sel.tipoServ==='Toro'){sel.semen='';sel.inseminador='';renderFields()}
 });
-$('#fields').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;sel[k]=e.target.value.trim();const c=$('.chips.sug[data-k='+k+']');if(c)c.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===sel[k]))});
+$('#fields').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;sel[k]=e.target.value.trim();if(k==='toro'&&/sexad|sexed|\bsx\b|\(s\)/i.test(sel.toro)&&sel.semen!=='Sexado'){sel.semen='Sexado';const c=$('[data-k=semen]');if(c)c.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v==='Sexado'))}const c=$('.chips.sug[data-k='+k+']');if(c)c.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===sel[k]))});
 
 function cowEvents(v){return recs.filter(r=>r.vaca===v).sort((a,b)=>a.fecha<b.fecha?-1:a.fecha>b.fecha?1:a.creado<b.creado?-1:1)}
 function servNum(r){const ev=cowEvents(r.vaca);const a=animal(r.vaca);let n=(a&&a.sN&&isD(a.sFecha)&&(!isD(a.pFecha)||a.sFecha>a.pFecha)&&ev.length&&ev[0].fecha>a.sFecha)?+a.sN||0:0;for(const e of ev){if(e.tipo==='parto')n=0;if(e.tipo==='servicio')n++;if(e.id===r.id)return n}return n}
@@ -276,6 +286,7 @@ $('#f').addEventListener('submit',e=>{
   else{rec.id=uid();rec.creado=new Date().toISOString();recs.push(rec);
     const st={};for(const f of F[tipo])if(f.k!=="caravanaCria"&&f.k!=="kg")st[f.k]=rec[f.k];sticky[tipo]=st}
   lastNew=rec.id;
+  if(tipo==='servicio'){remember('toros',rec.toro);remember('ins',rec.inseminador)}
   const ok=persist();
   msg(ok?(editing?'Cambios guardados.':T[tipo]+' de la vaca '+vaca+(fem(tipo)?' guardada.':' guardado.')):'No se pudo guardar en el teléfono. Bajá el Excel ahora.',!ok);
   editing=null;$('#vaca').value='';$('#obs').value='';
