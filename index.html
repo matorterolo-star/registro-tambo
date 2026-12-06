@@ -24,8 +24,8 @@ header{background:#16181a;color:#fff;padding:14px max(4vw,14px) 0}
 h1{margin:0;font-size:30px;line-height:1.05;font-weight:700;flex:1}
 .net{font-size:13px;padding:4px 10px;border-radius:99px;background:#2b2e31;color:#cfd2d6;white-space:nowrap}
 .net.off{background:var(--tag);color:#16181a}
-.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-width:720px;margin:14px auto 0}
-.tabs button{border:0;border-radius:12px 12px 0 0;padding:12px 6px;font:600 17px/1 var(--ff);background:#2b2e31;color:#cfd2d6;min-height:48px;cursor:pointer}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;max-width:720px;margin:14px auto 0}
+.tabs button{border:0;border-radius:12px 12px 0 0;padding:12px 0;font:600 clamp(13px,3.9vw,17px)/1 "Barlow Condensed","Roboto Condensed","Arial Narrow",var(--ff);background:#2b2e31;color:#cfd2d6;min-height:48px;cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{max-width:720px;margin:auto;padding:16px max(4vw,14px) 40px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
@@ -35,8 +35,10 @@ input,textarea,select{width:100%;font:16px/1.3 var(--ff);color:var(--ink);backgr
 textarea{min-height:64px;resize:vertical}
 :focus-visible{outline:3px solid var(--srv);outline-offset:2px}
 .tag{position:relative;background:var(--tag);border-radius:18px 18px 26px 26px;padding:22px 10px 8px;box-shadow:inset 0 -4px 0 var(--tagd)}
-.tag::before{content:"";position:absolute;top:7px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--card);box-shadow:inset 0 2px 2px rgba(0,0,0,.35)}
+.tag::before{content:"";position:absolute;top:7px;right:14px;width:12px;height:12px;border-radius:50%;background:var(--card);box-shadow:inset 0 2px 2px rgba(0,0,0,.35)}
 .tag input{background:transparent;border:0;text-align:center;font-size:40px;font-weight:700;color:#16181a;padding:0;min-height:52px}
+.tag input::-webkit-calendar-picker-indicator{display:none!important;opacity:0}
+.tag input:focus-visible{outline:none}.tag:focus-within{box-shadow:inset 0 -4px 0 var(--tagd),0 0 0 3px var(--ink)}
 .tag input::placeholder{color:rgba(22,24,26,.35)}
 .tag label{position:absolute;left:12px;top:4px;margin:0;font-size:12px;color:rgba(22,24,26,.7)}
 .hist{font-size:14px;color:var(--mut);margin:10px 0 0;min-height:1.5em}
@@ -53,16 +55,16 @@ textarea{min-height:64px;resize:vertical}
 h2{font-size:22px;margin:28px 0 10px;line-height:1.1}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .bar input{flex:1 1 160px}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-.stat .num{font-size:30px;font-weight:700;line-height:1}
-.stat span{font-size:13px;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 8px}
+.stat .num{font-size:26px;font-weight:700;line-height:1}
+.stat span{font-size:12px;line-height:1.2;display:block;color:var(--mut)}
 ul.list{list-style:none;margin:0;padding:0}
 .it{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .vt{background:var(--tag);color:#16181a;border-radius:8px 8px 12px 12px;padding:4px 8px;font:700 22px/1 "Barlow Condensed","Arial Narrow",sans-serif;min-width:58px;text-align:center}
 .it .d{font-size:15px}.it .d small{display:block;color:var(--mut);font-size:13px;overflow-wrap:anywhere}
 .k{display:inline-block;font-size:12px;font-weight:700;color:#fff;border-radius:6px;padding:2px 7px;margin-right:6px}
-.k.servicio{background:var(--srv)}.k.parto{background:var(--par)}.k.secado{background:var(--sec)}
+.k.servicio{background:var(--srv)}.k.parto{background:var(--par)}.k.secado{background:var(--sec)}.k.muerte{background:#111;border:1px solid #555}.k.venta{background:#15803d}
 .it .b{display:flex;gap:4px}
 .ib{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;min-width:44px;min-height:44px;font-size:14px;cursor:pointer;padding:0 10px}
 .ib.del{color:var(--bad)}
@@ -72,7 +74,7 @@ ul.list{list-style:none;margin:0;padding:0}
 .toast button{background:var(--tag);color:#16181a;border:0;border-radius:8px;padding:8px 12px;font-weight:700;min-height:40px}
 details{margin-top:28px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .note{font-size:14px;color:var(--mut)}
-.rodeo{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;font-size:14px;color:var(--mut);margin:0 0 12px}.rodeo b{color:var(--ink)}.rodeo .chips{width:100%}.rodeo .ib{min-height:40px}
+.rodeo{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;line-height:1.3;color:var(--mut);margin:-4px 0 12px}.rodeo>span{flex:1}.rodeo.pick{flex-wrap:wrap}.rodeo b{color:var(--ink)}.rodeo .chips{width:100%}.rodeo .ib{min-height:36px;font-size:13px;white-space:nowrap;flex:none}
 .hist .warn{color:var(--bad)}
 .edit-banner{background:var(--tag);color:#16181a;border-radius:10px;padding:8px 12px;margin-bottom:6px;font-weight:600}
 @media(max-width:600px){h1{font-size:26px}.tag input{font-size:36px}}
@@ -86,6 +88,8 @@ details{margin-top:28px}summary{cursor:pointer;font-weight:600;min-height:44px;d
     <button role="tab" data-t="servicio" aria-selected="true">Servicio</button>
     <button role="tab" data-t="parto" aria-selected="false">Parto</button>
     <button role="tab" data-t="secado" aria-selected="false">Secado</button>
+    <button role="tab" data-t="muerte" aria-selected="false">Muerte</button>
+    <button role="tab" data-t="venta" aria-selected="false">Venta</button>
   </div>
 </header>
 <main>
@@ -105,6 +109,7 @@ details{margin-top:28px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   </form>
 
   <h2>Registros</h2>
+  <p class="note" style="margin:0">Este mes</p>
   <div class="stats" id="stats"></div>
   <div class="bar">
     <input id="q" type="search" placeholder="Buscar vaca, toro…" aria-label="Buscar">
@@ -127,11 +132,15 @@ details{margin-top:28px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <script>
 {
 const KEY='libreta-tambo-v1';
-const T={servicio:'Servicio',parto:'Parto',secado:'Secado'};
+const T={servicio:'Servicio',parto:'Parto',secado:'Secado',muerte:'Muerte',venta:'Venta'};
+const fem=t=>t==='muerte'||t==='venta';
+const PL={servicio:'Servicios',parto:'Partos',secado:'Secados',muerte:'Muertes',venta:'Ventas'};
 const F={
   servicio:[{k:'tipoServ',l:'Tipo de servicio',o:['IA','IATF','Toro']},{k:'toro',l:'Toro / pajuela',ph:'Nombre o código'},{k:'inseminador',l:'Inseminador',ph:'Opcional'}],
   parto:[{k:'tipoParto',l:'Tipo de parto',o:['Normal','Asistido','Distócico','Cesárea','Aborto']},{k:'sexo',l:'Cría',o:['Hembra','Macho','Mellizos']},{k:'estadoCria',l:'Estado de la cría',o:['Viva','Muerta']},{k:'caravanaCria',l:'Caravana de la cría',ph:'Opcional',num:1}],
-  secado:[{k:'tratamiento',l:'Tratamiento',o:['Antibiótico + sellador','Solo antibiótico','Solo sellador','Sin tratamiento']}]
+  secado:[{k:'tratamiento',l:'Tratamiento',o:['Antibiótico + sellador','Solo antibiótico','Solo sellador','Sin tratamiento']}],
+  muerte:[{k:'causa',l:'Causa',o:['Parto','Mastitis','Neumonía','Digestiva','Metabólica','Accidente','Desconocida','Otra']}],
+  venta:[{k:'motivo',l:'Motivo',o:['Reproductivo','Mastitis / ubre','Patas','Baja producción','Edad','Excedente','Otro']},{k:'destino',l:'Destino',o:['Frigorífico','Otro productor','Remate']},{k:'kg',l:'Kilos',ph:'Opcional',num:1}]
 };
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -181,6 +190,7 @@ function hist(){
   if(lp)p.push('último parto <b>'+fd(lp.fecha)+'</b>');
   if(ls&&(!lp||ls.fecha>=lp.fecha)){p.push(servNum(ls)+'º servicio <b>'+fd(ls.fecha)+'</b>'+(ls.toro?' ('+esc(ls.toro)+')':'')+', parto previsto <b>'+fd(addDays(ls.fecha,283))+'</b>')}
   if(lsec&&(!lp||lsec.fecha>=lp.fecha))p.push('secada <b>'+fd(lsec.fecha)+'</b>');
+  const lb=[...ev].reverse().find(e=>e.tipo==='muerte'||e.tipo==='venta');if(lb)p.push('<span class="warn">'+(lb.tipo==='muerte'?'muerta':'vendida')+' <b>'+fd(lb.fecha)+'</b></span>');
   el.innerHTML=lib+'Acá: '+(p.join(' · ')||ev.length+' registros');
 }
 $('#vaca').addEventListener('input',hist);
@@ -197,10 +207,10 @@ $('#f').addEventListener('submit',e=>{
   for(const f of F[tipo])rec[f.k]=sel[f.k]||'';
   if(editing){const i=recs.findIndex(r=>r.id===editing);rec.id=editing;rec.creado=recs[i].creado;rec.editado=new Date().toISOString();recs[i]=rec}
   else{rec.id=uid();rec.creado=new Date().toISOString();recs.push(rec);
-    const st={};for(const f of F[tipo])if(f.k!=='caravanaCria')st[f.k]=rec[f.k];sticky[tipo]=st}
+    const st={};for(const f of F[tipo])if(f.k!=="caravanaCria"&&f.k!=="kg")st[f.k]=rec[f.k];sticky[tipo]=st}
   lastNew=rec.id;
   const ok=persist();
-  msg(ok?(editing?'Cambios guardados.':T[tipo]+' de la vaca '+vaca+' guardado.'):'No se pudo guardar en el teléfono. Bajá el Excel ahora.',!ok);
+  msg(ok?(editing?'Cambios guardados.':T[tipo]+' de la vaca '+vaca+(fem(tipo)?' guardada.':' guardado.')):'No se pudo guardar en el teléfono. Bajá el Excel ahora.',!ok);
   editing=null;$('#vaca').value='';$('#obs').value='';
   sel=Object.assign({},sticky[tipo]||{});
   renderFields();hist();renderList();$('#vaca').focus();
@@ -210,15 +220,17 @@ $('#cancel').addEventListener('click',()=>{editing=null;$('#vaca').value='';$('#
 function summary(r){
   if(r.tipo==='servicio')return [r.tipoServ,r.toro,r.inseminador&&'insem. '+r.inseminador].filter(Boolean).join(' · ');
   if(r.tipo==='parto')return [r.tipoParto,r.sexo,r.estadoCria,r.caravanaCria&&'cría '+r.caravanaCria].filter(Boolean).join(' · ');
+  if(r.tipo==='muerte')return r.causa||'';
+  if(r.tipo==='venta')return [r.motivo,r.destino,r.kg&&r.kg+' kg'].filter(Boolean).join(' · ');
   return r.tratamiento||'';
 }
 function renderStats(){
   const m=today().slice(0,7);const c=t=>recs.filter(r=>r.tipo===t&&r.fecha.slice(0,7)===m).length;
-  $('#stats').innerHTML=['servicio','parto','secado'].map(t=>`<div class="stat"><div class="num">${c(t)}</div><span>${t==='servicio'?'Servicios':t==='parto'?'Partos':'Secados'} este mes</span></div>`).join('');
+  $('#stats').innerHTML=Object.keys(T).map(t=>`<div class="stat"><div class="num">${c(t)}</div><span>${PL[t]}</span></div>`).join('');
 }
 function renderList(){
   renderStats();
-  $('#filt').innerHTML=[['todos','Todos'],['servicio','Servicios'],['parto','Partos'],['secado','Secados']].map(([k,l])=>`<button type="button" data-f="${k}" aria-pressed="${filt===k}">${l}</button>`).join('');
+  $('#filt').innerHTML=[['todos','Todos'],...Object.keys(T).map(t=>[t,PL[t]])].map(([k,l])=>`<button type="button" data-f="${k}" aria-pressed="${filt===k}">${l}</button>`).join('');
   const q=$('#q').value.trim().toLowerCase();
   let rs=recs.filter(r=>(filt==='todos'||r.tipo===filt)&&(!q||Object.values(r).join(' ').toLowerCase().includes(q)));
   rs.sort((a,b)=>a.fecha<b.fecha?1:a.fecha>b.fecha?-1:a.creado<b.creado?1:-1);
@@ -233,7 +245,7 @@ $('#more').addEventListener('click',e=>{if(e.target.id==='mas'){shown+=100;rende
 $('#list').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const id=b.closest('li').dataset.id;const r=recs.find(x=>x.id===id);if(!r)return;
   if(b.dataset.a==='ed'){editing=id;tipo=r.tipo;sel={};for(const f of F[tipo])sel[f.k]=r[f.k]||'';sel.vaca=r.vaca;$('#vaca').value=r.vaca;$('#fecha').value=r.fecha;$('#obs').value=r.obs||'';renderFields();hist();msg('');window.scrollTo({top:0,behavior:'smooth'})}
-  else{const i=recs.indexOf(r);recs.splice(i,1);lastDel=r;persist();renderList();toast(T[r.tipo]+' de la vaca '+r.vaca+' borrado.')}
+  else{const i=recs.indexOf(r);recs.splice(i,1);lastDel=r;persist();renderList();toast(T[r.tipo]+' de la vaca '+r.vaca+(fem(r.tipo)?' borrada.':' borrado.'))}
 });
 let tt;function toast(t){$('#tmsg').textContent=t;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('#toast').hidden=true;lastDel=null},7000)}
 $('#undo').addEventListener('click',()=>{if(lastDel){recs.push(lastDel);lastNew=lastDel.id;lastDel=null;persist();renderList()}$('#toast').hidden=true});
@@ -244,8 +256,8 @@ let idx=null;
 function animal(v){if(!rodeo)return null;if(!idx){idx=new Map(rodeo.animales.map(a=>[a.rp,a]))}return idx.get(v)||null}
 function renderRodeo(pick){
   const el=$('#rodeo');
-  if(pick){el.innerHTML='<span>¿Qué tambo cargo?</span><div class="chips">'+pick.map((t,i)=>`<button type="button" data-pick="${i}">${esc(t.nombre)} (${t.animales.length})</button>`).join('')+'</div>';el._pick=pick;return}
-  el.innerHTML=rodeo?`<span>Vacas de <b>${esc(rodeo.nombre)}</b>: ${rodeo.animales.length} (${esc(rodeo.desde)} del ${fd(rodeo.fecha)})</span><button class="ib" type="button" data-r="load">Actualizar</button>`
+  if(pick){el.className='rodeo pick';el.innerHTML='<span>¿Qué tambo cargo?</span><div class="chips">'+pick.map((t,i)=>`<button type="button" data-pick="${i}">${esc(t.nombre)} (${t.animales.length})</button>`).join('')+'</div>';el._pick=pick;return}
+  el.className='rodeo';el.innerHTML=rodeo?`<span><b>${esc(rodeo.nombre)}</b> · ${rodeo.animales.length} animales · libreta al ${fd(rodeo.fecha)}</span><button class="ib" type="button" data-r="load">Actualizar</button>`
     :`<span>Cargá las vacas de la libreta para que complete los números y muestre su historia.</span><button class="ib" type="button" data-r="load">Cargar vacas de la libreta</button>`;
   $('#dl-vacas').innerHTML=rodeo?rodeo.animales.slice(0,3000).map(a=>`<option value="${esc(a.rp)}">`).join(''):'';
 }
@@ -294,6 +306,10 @@ function buildXlsx(){
     by('parto').map(r=>[D(r.fecha),nv(r.vaca),r.tipoParto,r.sexo,r.estadoCria,nv(r.caravanaCria||''),r.obs]),[12,9,14,10,11,13,30]),'Partos');
   XLSX.utils.book_append_sheet(wb,sheet(['Fecha','Vaca','Tratamiento','Observaciones'],
     by('secado').map(r=>[D(r.fecha),nv(r.vaca),r.tratamiento,r.obs]),[12,9,22,30]),'Secados');
+  XLSX.utils.book_append_sheet(wb,sheet(['Fecha','Vaca','Causa','Observaciones'],
+    by('muerte').map(r=>[D(r.fecha),nv(r.vaca),r.causa,r.obs]),[12,9,16,30]),'Muertes');
+  XLSX.utils.book_append_sheet(wb,sheet(['Fecha','Vaca','Motivo','Destino','Kilos','Observaciones'],
+    by('venta').map(r=>[D(r.fecha),nv(r.vaca),r.motivo,r.destino,r.kg?Number(r.kg)||r.kg:'',r.obs]),[12,9,16,15,8,30]),'Ventas');
   const all=[...recs].sort((a,b)=>a.fecha<b.fecha?-1:a.fecha>b.fecha?1:0);
   XLSX.utils.book_append_sheet(wb,sheet(['Fecha','Vaca','Evento','Detalle','Observaciones'],all.map(r=>[D(r.fecha),nv(r.vaca),T[r.tipo],summary(r),r.obs]),[12,9,10,40,30]),'Todos');
   return XLSX.write(wb,{bookType:'xlsx',type:'array',cellDates:true});
