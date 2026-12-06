@@ -1,0 +1,10 @@
+REGISTRO DE TAMBO - servicios, partos y secados (funciona sin señal)
+
+Publicarlo en GitHub Pages:
+1) En github.com creá un repositorio nuevo, público, llamado registro-tambo (vacío).
+2) "Add file" > "Upload files". Arrastrá todos los archivos de este zip (no la carpeta). "Commit changes".
+3) Settings > Pages > Source: "Deploy from a branch", rama main, carpeta / (root). Guardar.
+4) En un par de minutos queda en https://matorterolo-star.github.io/registro-tambo/
+5) En el celular abrí ese link con señal una vez y "Agregar a pantalla de inicio". Desde ahí funciona sin señal.
+
+Los registros quedan guardados en el teléfono. Bajá el Excel o el respaldo seguido.
