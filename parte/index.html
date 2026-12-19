@@ -88,6 +88,9 @@ details[open].card>summary{margin-bottom:10px}
 .st.pend{background:var(--soft);color:var(--acc)}
 .cfg label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .note{font-size:13px;color:var(--mut);margin:6px 0 0}
+.editbar{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--org) 14%,var(--card));border:2px solid var(--org);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-weight:600}
+.editbar[hidden]{display:none}.editbar span{flex:1}
+.hist .b{display:flex;gap:6px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--nav);color:#fff;border-radius:12px;padding:12px 16px;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:92vw;font-size:15px;z-index:9}
 .toast[hidden]{display:none}
 @media(max-width:380px){.grid{grid-template-columns:minmax(66px,1fr) minmax(0,1fr) minmax(0,1fr)}h1{font-size:25px}}
@@ -103,6 +106,7 @@ details[open].card>summary{margin-bottom:10px}
 </header>
 
 <main id="form">
+  <div class="editbar" id="editbar" hidden><span id="edittxt"></span><button type="button" class="btn ghost sm" id="editcancel">Cancelar</button></div>
   <section class="card">
     <h2>Pastoreo</h2>
     <div class="grid">
@@ -237,6 +241,8 @@ function paintAll(){
   for(const t of ['partos','mastitis','secado'])paintRecs(t);
   for(const t of ['celos','inseminadas','entoradas'])paintList(t);
   paintWho();totals();
+  const ed=!!P.corregido;$('#editbar').hidden=!ed;if(ed)$('#edittxt').textContent='Corrigiendo el parte del '+dmy(P.fecha);
+  $('#enviar').textContent=ed?'Enviar corrección':'Enviar parte';
 }
 function paintDQ(){const h=iso(new Date()),a=iso(new Date(Date.now()-864e5));$$('.datebar [data-d]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.d==='0'?h:a)===P.fecha))}
 $('#fecha').onchange=e=>{P.fecha=e.target.value;paintDQ();save()};
@@ -300,7 +306,7 @@ $('#copiar').onclick=()=>{
 /* ---------- Resumen para WhatsApp ---------- */
 function resumen(p){
   const v=k=>(p.v[k]??'').toString().trim(),L=[];
-  L.push(`*PARTE DIARIO ${cfg.tambo?'· '+cfg.tambo.toUpperCase():''}*`,`📅 ${dmy(p.fecha)}`,'');
+  L.push(`*PARTE DIARIO ${cfg.tambo?'· '+cfg.tambo.toUpperCase():''}*`,`📅 ${dmy(p.fecha)}${p.corregido?' · ✏️ CORREGIDO':''}`,'');
   const pa=[['Mañana','am'],['Tarde','pm']].map(([n,k])=>{const a=v(`past.${k}.alto`),b=v(`past.${k}.bajo`);return a||b?`${n}: alto ${a||'–'} · bajo ${b||'–'}`:''}).filter(Boolean);
   if(pa.length)L.push('*Pastoreo*',...pa,'');
   const co=[['Ración','racion'],['Silo maíz','silo'],['Fardos','fardos'],['Silopack','silopack']].map(([n,k])=>{const a=v(`com.${k}.alto`),b=v(`com.${k}.bajo`);return a||b?`${n}: alto ${a||'–'} · bajo ${b||'–'}`:''}).filter(Boolean);
@@ -337,6 +343,7 @@ function imagen(p){
     R(0,0,W,210,0,NAV);if(TM.BAND)R(0,204,W,8,0,TM.BAND);
     T('PARTE DIARIO',PAD,92,'700 64px '+FC,'#fff');
     T(cfg.tambo||'del tambo',PAD,146,'500 34px '+F,TM.SUB);
+    if(p.corregido){x.font='500 34px '+F;const tx=PAD+x.measureText(cfg.tambo||'del tambo').width+18;x.font='700 28px '+FC;const tw=x.measureText('CORREGIDO').width+36;R(tx,114,tw,44,10,TM.BAND||'#E8731A');T('CORREGIDO',tx+tw/2,146,'700 28px '+FC,'#fff','center')}
     T(dmy(p.fecha),W-PAD,92,'700 56px '+FC,'#fff','right');
     const dd=new Date(p.fecha+'T12:00');T(dd.toLocaleDateString('es-UY',{weekday:'long'}).replace(/^./,c=>c.toUpperCase()),W-PAD,146,'500 32px '+F,TM.SUB,'right');
     y=210;
@@ -394,22 +401,30 @@ async function subir(){
 }
 $('#enviar').onclick=()=>{
   const c=clean(P);if(vacio(c)){toast('El parte está vacío');return}
-  const h=LS.get(K_HIST,[]).filter(x=>x.data.id!==c.id);
-  h.unshift({data:c,enviado:new Date().toISOString(),subido:null});LS.set(K_HIST,h.slice(0,60));
+  const h=LS.get(K_HIST,[]),ix=h.findIndex(x=>x.data.id===c.id),it={data:c,enviado:new Date().toISOString(),subido:null};
+  if(ix>-1)h[ix]=it;else h.unshift(it);LS.set(K_HIST,h.slice(0,60));
   mandar(c);
   P=blank();save();paintAll();paintHist();subir();window.scrollTo({top:0});
-  toast(cfg.hoja?(navigator.onLine?'Parte enviado':'Guardado. Se manda a la planilla cuando haya señal'):'Parte guardado');
+  toast(c.corregido?'Corrección enviada':cfg.hoja?(navigator.onLine?'Parte enviado':'Guardado. Se manda a la planilla cuando haya señal'):'Parte guardado');
 };
-$('#nuevo').onclick=()=>{if(!vacio(P)&&!confirm('¿Borrar lo cargado en este parte?'))return;P=blank();save();paintAll()};
+$('#nuevo').onclick=()=>{if(!vacio(P)&&!P.corregido&&!confirm('¿Borrar lo cargado en este parte?'))return;P=blank();save();paintAll()};
 
 function paintHist(){
   const h=LS.get(K_HIST,[]);
   $('#hist').innerHTML=h.length?h.slice(0,30).map((it,i)=>{const p=it.data,tv=num(p.v['tam.alto.v'])+num(p.v['tam.bajo.v']),tl=num(p.v['tam.alto.l'])+num(p.v['tam.bajo.l']);
     return `<li><div class="d">${dmy(p.fecha)}<small>${tv?fmt(tv)+' vacas · ':''}${tl?fmt(tl)+' L':''}${p.partos.length?' · '+p.partos.length+' parto'+(p.partos.length>1?'s':''):''}</small></div>
     ${cfg.hoja?`<span class="st ${it.subido?'ok':'pend'}">${it.subido?'En planilla':'Pendiente'}</span>`:''}
-    <button type="button" class="btn ghost sm" data-re="${i}">Reenviar</button></li>`}).join(''):'<li><span class="empty">Todavía no se envió ningún parte desde este teléfono.</span></li>';
+    <span class="b"><button type="button" class="btn ghost sm" data-ed="${i}">Corregir</button><button type="button" class="btn ghost sm" data-re="${i}">Reenviar</button></span></li>`}).join(''):'<li><span class="empty">Todavía no se envió ningún parte desde este teléfono.</span></li>';
 }
-$('#hist').onclick=e=>{const b=e.target.closest('[data-re]');if(!b)return;const it=LS.get(K_HIST,[])[+b.dataset.re];mandar(it.data)};
+$('#hist').onclick=e=>{
+  const ed=e.target.closest('[data-ed]');
+  if(ed){const it=LS.get(K_HIST,[])[+ed.dataset.ed];
+    if(!vacio(P)&&P.id!==it.data.id&&!confirm('Tenés un parte a medio cargar. ¿Dejarlo de lado para corregir el del '+dmy(it.data.fecha)+'?'))return;
+    P=JSON.parse(JSON.stringify(it.data));P.corregido=true;
+    for(const t of ['partos','mastitis','secado','celos','inseminadas','entoradas','personal'])P[t]=P[t]||[];
+    save();paintAll();window.scrollTo({top:0,behavior:'smooth'});return}
+  const b=e.target.closest('[data-re]');if(!b)return;const it=LS.get(K_HIST,[])[+b.dataset.re];mandar(it.data)};
+$('#editcancel').onclick=()=>{P=blank();save();paintAll()};
 /* Con número va directo a ese chat; sin número WhatsApp deja elegir el chat o el grupo */
 function wa(txt){window.open('https://wa.me/'+(cfg.wa||'')+'?text='+encodeURIComponent(txt),'_blank')}
 
