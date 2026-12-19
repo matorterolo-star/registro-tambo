@@ -90,7 +90,9 @@ details[open].card>summary{margin-bottom:10px}
 .note{font-size:13px;color:var(--mut);margin:6px 0 0}
 .editbar{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--org) 14%,var(--card));border:2px solid var(--org);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-weight:600}
 .editbar[hidden]{display:none}.editbar span{flex:1}
-.hist .b{display:flex;gap:6px}
+.hist .b{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.hist .del{color:var(--bad)}
+.hist li{flex-wrap:wrap}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--nav);color:#fff;border-radius:12px;padding:12px 16px;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:92vw;font-size:15px;z-index:9}
 .toast[hidden]{display:none}
 @media(max-width:380px){.grid{grid-template-columns:minmax(66px,1fr) minmax(0,1fr) minmax(0,1fr)}h1{font-size:25px}}
@@ -209,7 +211,7 @@ details[open].card>summary{margin-bottom:10px}
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const K_CFG='parte-cfg',K_DRAFT='parte-borrador',K_HIST='parte-historial';
+const K_CFG='parte-cfg',K_DRAFT='parte-borrador',K_HIST='parte-historial',K_DEL='parte-borrar';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
 const dmy=s=>s?s.split('-').reverse().join('/'):'';
@@ -398,6 +400,11 @@ async function subir(){
     }catch(e){break}
   }
   if(ch){LS.set(K_HIST,h);paintHist()}
+  // partes borrados en el teléfono que ya estaban en la planilla
+  const del=LS.get(K_DEL,[]);
+  while(del.length){
+    try{await fetch(cfg.hoja,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({clave:cfg.clave,borrar:del[0]})});del.shift();LS.set(K_DEL,del)}catch(e){break}
+  }
 }
 $('#enviar').onclick=()=>{
   const c=clean(P);if(vacio(c)){toast('El parte está vacío');return}
@@ -414,7 +421,7 @@ function paintHist(){
   $('#hist').innerHTML=h.length?h.slice(0,30).map((it,i)=>{const p=it.data,tv=num(p.v['tam.alto.v'])+num(p.v['tam.bajo.v']),tl=num(p.v['tam.alto.l'])+num(p.v['tam.bajo.l']);
     return `<li><div class="d">${dmy(p.fecha)}<small>${tv?fmt(tv)+' vacas · ':''}${tl?fmt(tl)+' L':''}${p.partos.length?' · '+p.partos.length+' parto'+(p.partos.length>1?'s':''):''}</small></div>
     ${cfg.hoja?`<span class="st ${it.subido?'ok':'pend'}">${it.subido?'En planilla':'Pendiente'}</span>`:''}
-    <span class="b"><button type="button" class="btn ghost sm" data-ed="${i}">Corregir</button><button type="button" class="btn ghost sm" data-re="${i}">Reenviar</button></span></li>`}).join(''):'<li><span class="empty">Todavía no se envió ningún parte desde este teléfono.</span></li>';
+    <span class="b"><button type="button" class="btn ghost sm" data-ed="${i}">Corregir</button><button type="button" class="btn ghost sm" data-re="${i}">Reenviar</button><button type="button" class="btn ghost sm del" aria-label="Borrar parte del ${dmy(p.fecha)}" data-bo="${i}">Borrar</button></span></li>`}).join(''):'<li><span class="empty">Todavía no se envió ningún parte desde este teléfono.</span></li>';
 }
 $('#hist').onclick=e=>{
   const ed=e.target.closest('[data-ed]');
@@ -423,6 +430,13 @@ $('#hist').onclick=e=>{
     P=JSON.parse(JSON.stringify(it.data));P.corregido=true;
     for(const t of ['partos','mastitis','secado','celos','inseminadas','entoradas','personal'])P[t]=P[t]||[];
     save();paintAll();window.scrollTo({top:0,behavior:'smooth'});return}
+  const bo=e.target.closest('[data-bo]');
+  if(bo){const h=LS.get(K_HIST,[]),it=h[+bo.dataset.bo];
+    if(!confirm('¿Borrar el parte del '+dmy(it.data.fecha)+'?'+(cfg.hoja?' También se borra de la planilla.':'')+' Si ya llegó al grupo, el mensaje se borra en WhatsApp.'))return;
+    h.splice(+bo.dataset.bo,1);LS.set(K_HIST,h);
+    if(it.subido){const d=LS.get(K_DEL,[]);d.push(it.data.id);LS.set(K_DEL,d)}
+    if(P.id===it.data.id){P=blank();save();paintAll()}
+    paintHist();subir();toast('Parte borrado');return}
   const b=e.target.closest('[data-re]');if(!b)return;const it=LS.get(K_HIST,[])[+b.dataset.re];mandar(it.data)};
 $('#editcancel').onclick=()=>{P=blank();save();paintAll()};
 /* Con número va directo a ese chat; sin número WhatsApp deja elegir el chat o el grupo */

@@ -7,7 +7,7 @@
        Autorizá con tu cuenta. Copiá la "URL de la aplicación web" (termina en /exec).
     5) Esa URL y la clave van en el link que le pasás a cada tambero.
     Cada parte llena una fila en "Partes", y los partos, servicios, mastitis y secados
-    van a su propia hoja, una fila por vaca. Si un parte se reenvía, no se duplica; si se corrige, se reemplaza.   */
+    van a su propia hoja, una fila por vaca. Si un parte se reenvía, no se duplica; si se corrige, se reemplaza; si se borra, desaparece.   */
 
 const CLAVE = 'cambiar-esta-clave';
 
@@ -37,23 +37,29 @@ function hoja_(ss, nombre) {
 function n_(x) { const v = parseFloat(String(x || '').replace(/\./g, '').replace(',', '.')); return isFinite(v) ? v : ''; }
 function f_(iso) { const p = String(iso).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 
+// borra todas las filas de un parte (por su ID) en todas las hojas
+function borrar_(ss, id) {
+  Object.keys(HOJAS).forEach(n => {
+    const h = ss.getSheetByName(n); if (!h || h.getLastRow() < 2) return;
+    const col = HOJAS[n].length, vals = h.getRange(2, col, h.getLastRow() - 1, 1).getValues();
+    for (let i = vals.length - 1; i >= 0; i--) if (vals[i][0] === id) h.deleteRow(i + 2);
+  });
+}
+
 function doPost(e) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const body = JSON.parse(e.postData.contents);
     if (body.clave !== CLAVE) return ContentService.createTextOutput('clave incorrecta');
-    const p = body.parte, t = body.tambo || '', v = p.v || {}, id = p.id, fecha = f_(p.fecha);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (body.borrar) { borrar_(ss, body.borrar); return ContentService.createTextOutput('borrado'); }
+    const p = body.parte, t = body.tambo || '', v = p.v || {}, id = p.id, fecha = f_(p.fecha);
     const partes = hoja_(ss, 'Partes');
     const ids = partes.getRange(1, HOJAS.Partes.length, Math.max(partes.getLastRow(), 1), 1).getValues().flat();
     if (ids.indexOf(id) > -1) {
       // parte corregido: se borran sus filas viejas en todas las hojas y se vuelve a cargar
       if (!p.corregido) return ContentService.createTextOutput('ya estaba');
-      Object.keys(HOJAS).forEach(n => {
-        const h = ss.getSheetByName(n); if (!h || h.getLastRow() < 2) return;
-        const col = HOJAS[n].length, vals = h.getRange(2, col, h.getLastRow() - 1, 1).getValues();
-        for (let i = vals.length - 1; i >= 0; i--) if (vals[i][0] === id) h.deleteRow(i + 2);
-      });
+      borrar_(ss, id);
     }
 
     const tv = (n_(v['tam.alto.v']) || 0) + (n_(v['tam.bajo.v']) || 0);
