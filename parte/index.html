@@ -184,7 +184,7 @@ details[open].card>summary{margin-bottom:10px}
   <details class="card cfg" id="cfgbox">
     <summary>Ajustes</summary>
     <label for="c-tambo">Nombre del tambo</label><input id="c-tambo">
-    <label for="c-wa">WhatsApp que recibe el parte (con código de país, sin +)</label><input id="c-wa" inputmode="tel" placeholder="598…">
+    <label for="c-wa">WhatsApp que recibe el parte (vacío = elegir chat o grupo al enviar)</label><input id="c-wa" inputmode="tel" placeholder="598…">
     <label for="c-hoja">Dirección de la planilla</label><input id="c-hoja" placeholder="https://script.google.com/…">
     <label for="c-clave">Clave de la planilla</label><input id="c-clave">
     <label for="c-pers">Personal (separado por comas)</label><input id="c-pers">
@@ -337,8 +337,7 @@ $('#enviar').onclick=()=>{
   const h=LS.get(K_HIST,[]).filter(x=>x.data.id!==c.id);
   h.unshift({data:c,enviado:new Date().toISOString(),subido:null});LS.set(K_HIST,h.slice(0,60));
   const txt=resumen(c);
-  if(cfg.wa)window.open('https://wa.me/'+cfg.wa+'?text='+encodeURIComponent(txt),'_blank');
-  else if(navigator.share)navigator.share({text:txt}).catch(()=>{});
+  wa(txt);
   P=blank();save();paintAll();paintHist();subir();window.scrollTo({top:0});
   toast(cfg.hoja?(navigator.onLine?'Parte enviado':'Guardado. Se manda a la planilla cuando haya señal'):'Parte guardado');
 };
@@ -352,7 +351,9 @@ function paintHist(){
     <button type="button" class="btn ghost sm" data-re="${i}">Reenviar</button></li>`}).join(''):'<li><span class="empty">Todavía no se envió ningún parte desde este teléfono.</span></li>';
 }
 $('#hist').onclick=e=>{const b=e.target.closest('[data-re]');if(!b)return;const it=LS.get(K_HIST,[])[+b.dataset.re];const txt=resumen(it.data);
-  if(cfg.wa)window.open('https://wa.me/'+cfg.wa+'?text='+encodeURIComponent(txt),'_blank');else if(navigator.share)navigator.share({text:txt}).catch(()=>{})};
+  wa(txt)};
+/* Con número va directo a ese chat; sin número WhatsApp deja elegir el chat o el grupo */
+function wa(txt){window.open('https://wa.me/'+(cfg.wa||'')+'?text='+encodeURIComponent(txt),'_blank')}
 
 /* ---------- Señal ---------- */
 function net(){const on=navigator.onLine;const n=$('#net');n.textContent=on?'En línea':'Sin señal';n.classList.toggle('off',!on);if(on)subir()}
