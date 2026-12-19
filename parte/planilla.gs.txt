@@ -1,0 +1,70 @@
+/*  PARTE DIARIO DEL TAMBO  ·  código para la planilla de Google
+    1) Creá una planilla nueva en Google Sheets (por ejemplo "Partes del tambo").
+    2) Menú Extensiones > Apps Script. Borrá lo que haya y pegá TODO este texto.
+    3) Cambiá la CLAVE de abajo por una palabra tuya. Guardá (ícono del disquete).
+    4) Botón "Implementar" > "Nueva implementación" > tipo "Aplicación web".
+         Ejecutar como: Yo   ·   Quién tiene acceso: Cualquier persona
+       Autorizá con tu cuenta. Copiá la "URL de la aplicación web" (termina en /exec).
+    5) Esa URL y la clave van en el link que le pasás a cada tambero.
+    Cada parte llena una fila en "Partes", y los partos, servicios, mastitis y secados
+    van a su propia hoja, una fila por vaca. Si un parte se reenvía, no se duplica.   */
+
+const CLAVE = 'cambiar-esta-clave';
+
+const HOJAS = {
+  Partes: ['Fecha','Tambo','Vacas alto','Litros alto','Vacas bajo','Litros bajo','Vacas en ordeñe','Litros (alto+bajo)','Litros/vaca',
+           'Vacas tratam.','Litros tratam.','Vacas calostro','Litros calostro',
+           'Pastoreo mañana alto','Pastoreo mañana bajo','Pastoreo tarde alto','Pastoreo tarde bajo',
+           'Ración alto','Ración bajo','Silo maíz alto','Silo maíz bajo','Fardos alto','Fardos bajo','Silopack alto','Silopack bajo',
+           'Partos','Celos','Inseminadas','Entoradas','Mastitis','Secados','Personal','Observaciones','Recibido','ID'],
+  Partos:    ['Fecha','Tambo','Vaca','Parto','Sexo','Caravana ternero','ID parte'],
+  Servicios: ['Fecha','Tambo','Vaca','Evento','Toro','ID parte'],
+  Mastitis:  ['Fecha','Tambo','Vaca','Cuartos','Antibiótico','Día','ID parte'],
+  Secados:   ['Fecha','Tambo','Vaca','Producto','ID parte']
+};
+
+function hoja_(ss, nombre) {
+  let h = ss.getSheetByName(nombre);
+  if (!h) {
+    h = ss.insertSheet(nombre);
+    h.appendRow(HOJAS[nombre]);
+    h.setFrozenRows(1);
+    h.getRange(1, 1, 1, HOJAS[nombre].length).setFontWeight('bold').setBackground('#12274A').setFontColor('#FFFFFF');
+  }
+  return h;
+}
+
+function n_(x) { const v = parseFloat(String(x || '').replace(/\./g, '').replace(',', '.')); return isFinite(v) ? v : ''; }
+function f_(iso) { const p = String(iso).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+
+function doPost(e) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const body = JSON.parse(e.postData.contents);
+    if (body.clave !== CLAVE) return ContentService.createTextOutput('clave incorrecta');
+    const p = body.parte, t = body.tambo || '', v = p.v || {}, id = p.id, fecha = f_(p.fecha);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const partes = hoja_(ss, 'Partes');
+    const ids = partes.getRange(1, HOJAS.Partes.length, Math.max(partes.getLastRow(), 1), 1).getValues().flat();
+    if (ids.indexOf(id) > -1) return ContentService.createTextOutput('ya estaba');
+
+    const tv = (n_(v['tam.alto.v']) || 0) + (n_(v['tam.bajo.v']) || 0);
+    const tl = (n_(v['tam.alto.l']) || 0) + (n_(v['tam.bajo.l']) || 0);
+    const lista = a => (a || []).map(x => x.vaca + (x.toro ? ' (' + x.toro + ')' : '')).join(', ');
+    partes.appendRow([fecha, t,
+      n_(v['tam.alto.v']), n_(v['tam.alto.l']), n_(v['tam.bajo.v']), n_(v['tam.bajo.l']), tv || '', tl || '', tv && tl ? Math.round(tl / tv * 10) / 10 : '',
+      n_(v['tam.trat.v']), n_(v['tam.trat.l']), n_(v['tam.cal.v']), n_(v['tam.cal.l']),
+      v['past.am.alto'] || '', v['past.am.bajo'] || '', v['past.pm.alto'] || '', v['past.pm.bajo'] || '',
+      n_(v['com.racion.alto']), n_(v['com.racion.bajo']), n_(v['com.silo.alto']), n_(v['com.silo.bajo']),
+      n_(v['com.fardos.alto']), n_(v['com.fardos.bajo']), n_(v['com.silopack.alto']), n_(v['com.silopack.bajo']),
+      (p.partos || []).length, lista(p.celos), lista(p.inseminadas), lista(p.entoradas),
+      (p.mastitis || []).length, (p.secado || []).length, (p.personal || []).join(', '), v.obs || '', new Date(), id]);
+
+    (p.partos || []).forEach(r => hoja_(ss, 'Partos').appendRow([fecha, t, r.vaca, r.tipo, r.sexo, r.ternero, id]));
+    [['celos', 'Celo'], ['inseminadas', 'Inseminada'], ['entoradas', 'Entorada']].forEach(([k, ev]) =>
+      (p[k] || []).forEach(r => hoja_(ss, 'Servicios').appendRow([fecha, t, r.vaca, ev, r.toro || '', id])));
+    (p.mastitis || []).forEach(r => hoja_(ss, 'Mastitis').appendRow([fecha, t, r.vaca, (r.cuartos || []).join(' '), r.antib, r.dia, id]));
+    (p.secado || []).forEach(r => hoja_(ss, 'Secados').appendRow([fecha, t, r.vaca, r.prod, id]));
+    return ContentService.createTextOutput('ok');
+  } finally { lock.releaseLock(); }
+}

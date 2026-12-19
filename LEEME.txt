@@ -8,3 +8,9 @@ Publicarlo en GitHub Pages:
 5) En el celular abrí ese link con señal una vez y "Agregar a pantalla de inicio". Desde ahí funciona sin señal.
 
 Los registros quedan guardados en el teléfono. Bajá el Excel o el respaldo seguido.
+
+PARTE DIARIO (carpeta /parte)
+Reemplaza el talonario "Parte diario del tambo". Link: https://matorterolo-star.github.io/registro-tambo/parte/
+El link para cada tambero lleva los datos del tambo después de #, por ejemplo:
+  .../parte/#tambo=Nombre&wa=598XXXXXXXX&hoja=URL_DE_LA_PLANILLA&clave=CLAVE&pers=Juan,Pedro,Otro
+La planilla de Google se arma con el código de parte/planilla.gs.txt (instrucciones adentro).

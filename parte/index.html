@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#12274A">
+<title>Parte diario del tambo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<style>
+/* Parte diario: el talonario de papel pasado al celular, mismo orden que la hoja.
+   Misma familia visual que Registro de tambo: azul marino y celeste, números condensados. */
+:root{color-scheme:light dark;--bg:light-dark(#EEF2F7,#0A1222);--card:light-dark(#fff,#121D35);--ink:light-dark(#0D1A33,#E8EDF7);--mut:light-dark(#53627B,#9AA8C4);--line:light-dark(#D3DBE7,#233252);--nav:#12274A;--nav2:#1E3762;--navink:#C9D5EA;--acc:light-dark(#1F4FA3,#4A7FD6);--soft:light-dark(#DCE8FA,#1E3762);--softd:light-dark(#A9C1E6,#2F4A7C);--ok:light-dark(#16794A,#5CC596);--bad:light-dark(#B3261E,#F2867E);--ff:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--fc:"Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--ff);overflow-x:clip}
+header{background:var(--nav);color:#fff;padding:14px max(4vw,14px) 16px}
+.top{display:flex;align-items:center;gap:10px;max-width:720px;margin:auto}
+h1{margin:0;font:700 28px/1.05 var(--fc);flex:1}
+h1 small{display:block;font:500 15px/1.3 var(--ff);color:var(--navink);margin-top:3px}
+.net{font-size:13px;padding:4px 10px;border-radius:99px;background:var(--nav2);color:var(--navink);white-space:nowrap}
+.net.off{background:#fff;color:var(--nav)}
+.datebar{max-width:720px;margin:14px auto 0;display:flex;gap:8px;align-items:center}
+.datebar input{background:var(--nav2);color:#fff;border:0;font:700 20px/1 var(--fc);min-height:46px;flex:1;color-scheme:dark}
+.datebar button{background:var(--nav2);color:var(--navink);border:0;border-radius:10px;min-height:46px;padding:0 14px;font:600 15px/1 var(--ff);cursor:pointer}
+.datebar button[aria-pressed=true]{background:#fff;color:var(--nav)}
+main{max-width:720px;margin:auto;padding:14px max(4vw,14px) 120px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 14px 16px;margin-bottom:12px}
+.card>h2{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;font:700 21px/1.1 var(--fc);letter-spacing:.01em;text-transform:uppercase}
+.card>h2 .n{font:600 13px/1 var(--ff);color:var(--mut);text-transform:none;margin-left:auto}
+.card>h2 button{margin-left:auto}
+input,textarea,select{width:100%;font:16px/1.3 var(--ff);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 11px;min-height:46px}
+input.nm{font:700 22px/1 var(--fc);text-align:center;padding:6px}
+textarea{min-height:70px;resize:vertical}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(78px,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:6px 8px;align-items:center}
+.grid .h{font:700 13px/1 var(--ff);color:var(--mut);text-align:center;letter-spacing:.06em;text-transform:uppercase}
+.grid .l{font-size:15px;font-weight:600}
+.grid .l small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+.tot div{background:var(--soft);border-radius:12px;padding:8px 6px;text-align:center}
+.tot b{display:block;font:700 26px/1 var(--fc)}
+.tot span{font-size:12px;color:var(--mut)}
+.sub{font:700 14px/1 var(--ff);color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:16px 0 8px;display:flex;align-items:center;gap:8px}
+.sub:first-of-type{margin-top:4px}
+.add{display:flex;gap:8px}
+.add input{flex:1;font:700 20px/1 var(--fc)}
+.btn{border:0;border-radius:12px;padding:12px 18px;font:600 16px/1 var(--ff);min-height:46px;cursor:pointer;background:var(--acc);color:#fff;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.sm{min-height:36px;padding:8px 12px;font-size:14px;border-radius:10px}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{display:inline-flex;align-items:center;gap:4px;background:var(--soft);border:1px solid var(--softd);border-radius:8px 8px 12px 12px;padding:3px 4px 3px 10px;font:700 20px/1 var(--fc)}
+.pill small{font:500 13px/1 var(--ff);color:var(--mut);margin-left:2px}
+.pill button{border:0;background:transparent;color:var(--mut);font-size:18px;width:30px;height:30px;cursor:pointer;border-radius:6px}
+.recs{display:flex;flex-direction:column;gap:10px}
+.rec{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);display:grid;gap:8px}
+.rec .r2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.rec .hd{display:flex;align-items:center;gap:8px}
+.rec .hd input{flex:1}
+.rec .x{border:1px solid var(--line);background:var(--card);color:var(--bad);border-radius:10px;width:44px;height:46px;font-size:18px;cursor:pointer;flex:none}
+.rec label{font-size:12px;color:var(--mut);display:block;margin:0 0 3px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;min-height:42px;font:600 15px/1 var(--ff);cursor:pointer;padding:0 8px}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.seg.q button{font:700 18px/1 var(--fc)}
+.empty{color:var(--mut);font-size:14px;margin:2px 0 0}
+.who{display:flex;flex-wrap:wrap;gap:8px}
+.who button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:10px 16px;font:600 15px/1 var(--ff);min-height:44px;cursor:pointer}
+.who button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.send{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px max(4vw,14px) max(14px,env(safe-area-inset-bottom))}
+.send .in{max-width:720px;margin:auto;display:flex;gap:8px}
+.send .btn{flex:1;min-height:56px;font-size:18px;box-shadow:0 6px 20px rgba(18,39,74,.25)}
+.send .btn.ghost{flex:0 0 auto;background:var(--card)}
+.msg{font-size:14px;color:var(--mut);margin:8px 0 0;min-height:1.4em}
+.msg.err{color:var(--bad)}
+details.card>summary{cursor:pointer;font:700 19px/1.1 var(--fc);text-transform:uppercase;min-height:30px;display:flex;align-items:center;list-style:none}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::after{content:"▾";margin-left:auto;color:var(--mut)}
+details[open].card>summary{margin-bottom:10px}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist li:last-child{border:0}
+.hist .d{flex:1;font-size:15px}.hist .d small{display:block;color:var(--mut);font-size:13px}
+.st{font-size:12px;font-weight:700;border-radius:6px;padding:3px 7px;white-space:nowrap}
+.st.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.st.pend{background:var(--soft);color:var(--acc)}
+.cfg label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--nav);color:#fff;border-radius:12px;padding:12px 16px;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:92vw;font-size:15px;z-index:9}
+.toast[hidden]{display:none}
+@media(max-width:380px){.grid{grid-template-columns:minmax(66px,1fr) minmax(0,1fr) minmax(0,1fr)}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Parte diario<small id="tname">del tambo</small></h1><span class="net" id="net">En línea</span></div>
+  <div class="datebar">
+    <input type="date" id="fecha" aria-label="Fecha del parte">
+    <button type="button" data-d="0">Hoy</button><button type="button" data-d="1">Ayer</button>
+  </div>
+</header>
+
+<main id="form">
+  <section class="card">
+    <h2>Pastoreo</h2>
+    <div class="grid">
+      <span></span><span class="h">Alto</span><span class="h">Bajo</span>
+      <span class="l">Mañana</span><input data-k="past.am.alto" placeholder="Parcela"><input data-k="past.am.bajo" placeholder="Parcela">
+      <span class="l">Tarde</span><input data-k="past.pm.alto" placeholder="Parcela"><input data-k="past.pm.bajo" placeholder="Parcela">
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Comida <span class="n">kg / unid.</span></h2>
+    <div class="grid">
+      <span></span><span class="h">Alto</span><span class="h">Bajo</span>
+      <span class="l">Ración</span><input class="nm" inputmode="decimal" data-k="com.racion.alto"><input class="nm" inputmode="decimal" data-k="com.racion.bajo">
+      <span class="l">Silo maíz</span><input class="nm" inputmode="decimal" data-k="com.silo.alto"><input class="nm" inputmode="decimal" data-k="com.silo.bajo">
+      <span class="l">Fardos</span><input class="nm" inputmode="decimal" data-k="com.fardos.alto"><input class="nm" inputmode="decimal" data-k="com.fardos.bajo">
+      <span class="l">Silopack</span><input class="nm" inputmode="decimal" data-k="com.silopack.alto"><input class="nm" inputmode="decimal" data-k="com.silopack.bajo">
+    </div>
+    <p class="note"><button type="button" class="btn ghost sm" id="copiar">Copiar pastoreo y comida del último parte</button></p>
+  </section>
+
+  <section class="card">
+    <h2>Tambo</h2>
+    <div class="grid">
+      <span></span><span class="h">Nº vacas</span><span class="h">Litros</span>
+      <span class="l">Alto</span><input class="nm" inputmode="numeric" data-k="tam.alto.v"><input class="nm" inputmode="decimal" data-k="tam.alto.l">
+      <span class="l">Bajo</span><input class="nm" inputmode="numeric" data-k="tam.bajo.v"><input class="nm" inputmode="decimal" data-k="tam.bajo.l">
+      <span class="l">Tratam.<small>leche descartada</small></span><input class="nm" inputmode="numeric" data-k="tam.trat.v"><input class="nm" inputmode="decimal" data-k="tam.trat.l">
+      <span class="l">Calostro</span><input class="nm" inputmode="numeric" data-k="tam.cal.v"><input class="nm" inputmode="decimal" data-k="tam.cal.l">
+    </div>
+    <div class="tot">
+      <div><b id="tv">–</b><span>vacas en ordeñe</span></div>
+      <div><b id="tl">–</b><span>litros alto + bajo</span></div>
+      <div><b id="tlv">–</b><span>litros por vaca</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Partos <button type="button" class="btn ghost sm" data-addrec="partos">+ Parto</button></h2>
+    <div class="recs" id="r-partos"></div>
+  </section>
+
+  <section class="card">
+    <h2>Reproducción</h2>
+    <div class="sub">Celos</div>
+    <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="celos" enterkeyhint="done"><button type="button" class="btn" data-addto="celos">Agregar</button></div>
+    <div class="pills" id="l-celos"></div>
+    <div class="sub">Inseminadas</div>
+    <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="inseminadas" enterkeyhint="next"><input placeholder="Toro" data-toro style="flex:.8;font:600 16px/1 var(--ff)" enterkeyhint="done"><button type="button" class="btn" data-addto="inseminadas">Agregar</button></div>
+    <div class="pills" id="l-inseminadas"></div>
+    <div class="sub">Entoradas</div>
+    <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="entoradas" enterkeyhint="done"><button type="button" class="btn" data-addto="entoradas">Agregar</button></div>
+    <div class="pills" id="l-entoradas"></div>
+  </section>
+
+  <section class="card">
+    <h2>Mastitis <button type="button" class="btn ghost sm" data-addrec="mastitis">+ Vaca</button></h2>
+    <div class="recs" id="r-mastitis"></div>
+  </section>
+
+  <section class="card">
+    <h2>Secado <button type="button" class="btn ghost sm" data-addrec="secado">+ Vaca</button></h2>
+    <div class="recs" id="r-secado"></div>
+  </section>
+
+  <section class="card">
+    <h2>Personal</h2>
+    <div class="who" id="who"></div>
+  </section>
+
+  <section class="card">
+    <h2>Observaciones</h2>
+    <textarea data-k="obs" placeholder="Algo que el veterinario o el dueño tengan que saber"></textarea>
+  </section>
+
+  <details class="card" id="histbox">
+    <summary>Partes enviados</summary>
+    <ul class="hist" id="hist"></ul>
+  </details>
+
+  <details class="card cfg" id="cfgbox">
+    <summary>Ajustes</summary>
+    <label for="c-tambo">Nombre del tambo</label><input id="c-tambo">
+    <label for="c-wa">WhatsApp que recibe el parte (con código de país, sin +)</label><input id="c-wa" inputmode="tel" placeholder="598…">
+    <label for="c-hoja">Dirección de la planilla</label><input id="c-hoja" placeholder="https://script.google.com/…">
+    <label for="c-clave">Clave de la planilla</label><input id="c-clave">
+    <label for="c-pers">Personal (separado por comas)</label><input id="c-pers">
+    <p class="note">Esto normalmente viene cargado en el link que te pasan. Si no hay señal, los partes quedan guardados y se mandan a la planilla solos cuando vuelve.</p>
+    <p class="note"><button type="button" class="btn ghost sm" id="c-save">Guardar ajustes</button></p>
+  </details>
+</main>
+
+<div class="send"><div class="in">
+  <button type="button" class="btn ghost" id="nuevo">Limpiar</button>
+  <button type="button" class="btn" id="enviar">Enviar parte</button>
+</div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const K_CFG='parte-cfg',K_DRAFT='parte-borrador',K_HIST='parte-historial';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
+const dmy=s=>s?s.split('-').reverse().join('/'):'';
+const num=v=>{const n=parseFloat(String(v||'').replace(/\./g,'').replace(',','.'));return isFinite(n)?n:0};
+const fmt=n=>n.toLocaleString('es-UY',{maximumFractionDigits:1});
+let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,3200)}
+
+/* ---------- Ajustes (pueden venir en el link: #tambo=…&wa=…&hoja=…&clave=…&pers=…) ---------- */
+let cfg=LS.get(K_CFG,{tambo:'',wa:'',hoja:'',clave:'',pers:'A. M., L. M., D. M., Otro'});
+if(location.hash.length>1){
+  const p=new URLSearchParams(location.hash.slice(1));let ch=false;
+  for(const k of ['tambo','wa','hoja','clave','pers'])if(p.has(k)){cfg[k]=p.get(k);ch=true}
+  if(ch){LS.set(K_CFG,cfg);history.replaceState(null,'',location.pathname+location.search)}
+}
+function paintCfg(){
+  $('#tname').textContent=cfg.tambo||'del tambo';
+  $('#c-tambo').value=cfg.tambo;$('#c-wa').value=cfg.wa;$('#c-hoja').value=cfg.hoja;$('#c-clave').value=cfg.clave;$('#c-pers').value=cfg.pers;
+}
+$('#c-save').onclick=()=>{cfg={tambo:$('#c-tambo').value.trim(),wa:$('#c-wa').value.replace(/\D/g,''),hoja:$('#c-hoja').value.trim(),clave:$('#c-clave').value.trim(),pers:$('#c-pers').value};LS.set(K_CFG,cfg);paintCfg();paintWho();toast('Ajustes guardados')};
+
+/* ---------- Estado del parte ---------- */
+const blank=()=>({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:iso(new Date()),v:{},partos:[],mastitis:[],secado:[],celos:[],inseminadas:[],entoradas:[],personal:[]});
+let P=LS.get(K_DRAFT,null)||blank();
+const save=()=>{LS.set(K_DRAFT,P)};
+
+function paintAll(){
+  $('#fecha').value=P.fecha;paintDQ();
+  $$('[data-k]').forEach(i=>{i.value=P.v[i.dataset.k]??''});
+  for(const t of ['partos','mastitis','secado'])paintRecs(t);
+  for(const t of ['celos','inseminadas','entoradas'])paintList(t);
+  paintWho();totals();
+}
+function paintDQ(){const h=iso(new Date()),a=iso(new Date(Date.now()-864e5));$$('.datebar [data-d]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.d==='0'?h:a)===P.fecha))}
+$('#fecha').onchange=e=>{P.fecha=e.target.value;paintDQ();save()};
+$$('.datebar [data-d]').forEach(b=>b.onclick=()=>{P.fecha=iso(new Date(Date.now()-b.dataset.d*864e5));$('#fecha').value=P.fecha;paintDQ();save()});
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k){P.v[k]=e.target.value;save();if(k.startsWith('tam.'))totals()}});
+
+function totals(){
+  const v=num(P.v['tam.alto.v'])+num(P.v['tam.bajo.v']),l=num(P.v['tam.alto.l'])+num(P.v['tam.bajo.l']);
+  $('#tv').textContent=v?fmt(v):'–';$('#tl').textContent=l?fmt(l):'–';$('#tlv').textContent=v&&l?fmt(l/v):'–';
+}
+
+/* ---------- Listas simples: celos, inseminadas, entoradas ---------- */
+function paintList(t){
+  const L=P[t];$('#l-'+t).innerHTML=L.length?L.map((x,i)=>`<span class="pill">${esc(x.vaca)}${x.toro?`<small>${esc(x.toro)}</small>`:''}<button type="button" aria-label="Quitar ${esc(x.vaca)}" data-rm="${t}" data-i="${i}">×</button></span>`).join(''):'';
+}
+function addTo(t){
+  const inp=$(`[data-list="${t}"]`),vaca=inp.value.trim();if(!vaca){inp.focus();return}
+  const o={vaca};if(t==='inseminadas'){const tr=inp.parentNode.querySelector('[data-toro]');o.toro=tr.value.trim()}
+  P[t].push(o);inp.value='';save();paintList(t);inp.focus();
+}
+$$('[data-addto]').forEach(b=>b.onclick=()=>addTo(b.dataset.addto));
+$$('[data-list],[data-toro]').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const t=i.dataset.list||'inseminadas';if(i.dataset.toro!==undefined||t!=='inseminadas')addTo(t);else i.parentNode.querySelector('[data-toro]').focus()}}));
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;P[b.dataset.rm].splice(+b.dataset.i,1);save();paintList(b.dataset.rm)});
+
+/* ---------- Registros con detalle: partos, mastitis, secado ---------- */
+const DEF={partos:()=>({vaca:'',tipo:'Normal',sexo:'',ternero:''}),mastitis:()=>({vaca:'',cuartos:[],antib:'',dia:'1'}),secado:()=>({vaca:'',prod:''})};
+const segH=(t,i,f,opts,val,cls='')=>`<div class="seg ${cls}">${opts.map(o=>`<button type="button" data-seg="${t}" data-i="${i}" data-f="${f}" data-o="${esc(o)}" aria-pressed="${Array.isArray(val)?val.includes(o):val===o}">${esc(o)}</button>`).join('')}</div>`;
+function recHTML(t,r,i){
+  const head=`<div class="hd"><input class="nm" inputmode="numeric" placeholder="Vaca nº" value="${esc(r.vaca)}" data-rec="${t}" data-i="${i}" data-f="vaca"><button type="button" class="x" aria-label="Quitar" data-del="${t}" data-i="${i}">×</button></div>`;
+  if(t==='partos')return head+`<div><label>Parto</label>${segH(t,i,'tipo',['Normal','Ayudado','Mellizos','Aborto'],r.tipo)}</div>
+    <div class="r2"><div><label>Sexo del ternero</label>${segH(t,i,'sexo',['Hembra','Macho'],r.sexo)}</div>
+    <div><label>Caravana del ternero</label><input inputmode="numeric" value="${esc(r.ternero)}" data-rec="${t}" data-i="${i}" data-f="ternero"></div></div>`;
+  if(t==='mastitis')return head+`<div><label>Cuartos</label>${segH(t,i,'cuartos',['DD','DI','TD','TI'],r.cuartos,'q')}</div>
+    <div class="r2"><div><label>Antibiótico</label><input value="${esc(r.antib)}" data-rec="${t}" data-i="${i}" data-f="antib"></div>
+    <div><label>Día de tratamiento</label>${segH(t,i,'dia',['1','2','3','4','5'],r.dia,'q')}</div></div>`;
+  return head+`<div><label>Producto de secado</label><input value="${esc(r.prod)}" data-rec="${t}" data-i="${i}" data-f="prod"></div>`;
+}
+function paintRecs(t){$('#r-'+t).innerHTML=P[t].length?P[t].map((r,i)=>`<div class="rec">${recHTML(t,r,i)}</div>`).join(''):`<p class="empty">Ninguno hoy</p>`}
+$$('[data-addrec]').forEach(b=>b.onclick=()=>{const t=b.dataset.addrec;P[t].push(DEF[t]());save();paintRecs(t);const ins=$$(`#r-${t} [data-f=vaca]`);ins[ins.length-1].focus()});
+document.addEventListener('input',e=>{const d=e.target.dataset;if(d&&d.rec){P[d.rec][+d.i][d.f]=e.target.value;save()}});
+document.addEventListener('click',e=>{
+  const s=e.target.closest('[data-seg]');
+  if(s){const r=P[s.dataset.seg][+s.dataset.i],f=s.dataset.f,o=s.dataset.o;
+    if(Array.isArray(r[f])){r[f]=r[f].includes(o)?r[f].filter(x=>x!==o):[...r[f],o];s.setAttribute('aria-pressed',r[f].includes(o))}
+    else{r[f]=r[f]===o&&f==='sexo'?'':o;s.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.o===r[f]))}
+    save();return}
+  const d=e.target.closest('[data-del]');if(d){P[d.dataset.del].splice(+d.dataset.i,1);save();paintRecs(d.dataset.del)}
+});
+
+/* ---------- Personal ---------- */
+function paintWho(){const names=cfg.pers.split(',').map(s=>s.trim()).filter(Boolean);$('#who').innerHTML=names.map(n=>`<button type="button" data-who="${esc(n)}" aria-pressed="${P.personal.includes(n)}">${esc(n)}</button>`).join('')}
+$('#who').onclick=e=>{const b=e.target.closest('[data-who]');if(!b)return;const n=b.dataset.who;P.personal=P.personal.includes(n)?P.personal.filter(x=>x!==n):[...P.personal,n];b.setAttribute('aria-pressed',P.personal.includes(n));save()};
+
+/* ---------- Copiar del último parte ---------- */
+$('#copiar').onclick=()=>{
+  const h=LS.get(K_HIST,[]);if(!h.length){toast('Todavía no hay un parte anterior');return}
+  const last=h[0].data;for(const k in last.v)if(k.startsWith('past.')||k.startsWith('com.'))P.v[k]=last.v[k];
+  save();paintAll();toast('Copiado del parte del '+dmy(last.fecha));
+};
+
+/* ---------- Resumen para WhatsApp ---------- */
+function resumen(p){
+  const v=k=>(p.v[k]??'').toString().trim(),L=[];
+  L.push(`*PARTE DIARIO ${cfg.tambo?'· '+cfg.tambo.toUpperCase():''}*`,`📅 ${dmy(p.fecha)}`,'');
+  const pa=[['Mañana','am'],['Tarde','pm']].map(([n,k])=>{const a=v(`past.${k}.alto`),b=v(`past.${k}.bajo`);return a||b?`${n}: alto ${a||'–'} · bajo ${b||'–'}`:''}).filter(Boolean);
+  if(pa.length)L.push('*Pastoreo*',...pa,'');
+  const co=[['Ración','racion'],['Silo maíz','silo'],['Fardos','fardos'],['Silopack','silopack']].map(([n,k])=>{const a=v(`com.${k}.alto`),b=v(`com.${k}.bajo`);return a||b?`${n}: alto ${a||'–'} · bajo ${b||'–'}`:''}).filter(Boolean);
+  if(co.length)L.push('*Comida (kg/unid)*',...co,'');
+  const ta=[['Alto','alto'],['Bajo','bajo'],['Tratam.','trat'],['Calostro','cal']].map(([n,k])=>{const a=v(`tam.${k}.v`),b=v(`tam.${k}.l`);return a||b?`${n}: ${a||'–'} vacas · ${b||'–'} L`:''}).filter(Boolean);
+  if(ta.length){const tv=num(v('tam.alto.v'))+num(v('tam.bajo.v')),tl=num(v('tam.alto.l'))+num(v('tam.bajo.l'));
+    L.push('*Tambo*',...ta);if(tv&&tl)L.push(`➜ ${fmt(tv)} vacas · ${fmt(tl)} L · ${fmt(tl/tv)} L/vaca`);L.push('')}
+  if(p.partos.length){L.push('*Partos*');p.partos.forEach(r=>L.push(`Vaca ${r.vaca||'?'} · ${r.tipo}${r.sexo?' · '+r.sexo:''}${r.ternero?' · ternero '+r.ternero:''}`));L.push('')}
+  const rp=[];if(p.celos.length)rp.push('Celos: '+p.celos.map(x=>x.vaca).join(', '));
+  if(p.inseminadas.length)rp.push('Inseminadas: '+p.inseminadas.map(x=>x.vaca+(x.toro?' ('+x.toro+')':'')).join(', '));
+  if(p.entoradas.length)rp.push('Entoradas: '+p.entoradas.map(x=>x.vaca).join(', '));
+  if(rp.length)L.push('*Reproducción*',...rp,'');
+  if(p.mastitis.length){L.push('*Mastitis*');p.mastitis.forEach(r=>L.push(`Vaca ${r.vaca||'?'}${r.cuartos.length?' · '+r.cuartos.join(' '):''}${r.antib?' · '+r.antib:''} · día ${r.dia}`));L.push('')}
+  if(p.secado.length){L.push('*Secado*');p.secado.forEach(r=>L.push(`Vaca ${r.vaca||'?'}${r.prod?' · '+r.prod:''}`));L.push('')}
+  if(p.personal.length)L.push('*Personal:* '+p.personal.join(', '));
+  if(v('obs'))L.push('*Obs.:* '+v('obs'));
+  return L.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+
+/* ---------- Envío: historial local + planilla (cola sin señal) + WhatsApp ---------- */
+function clean(p){const c=JSON.parse(JSON.stringify(p));c.partos=c.partos.filter(r=>r.vaca||r.ternero);c.mastitis=c.mastitis.filter(r=>r.vaca);c.secado=c.secado.filter(r=>r.vaca);return c}
+function vacio(p){return !Object.values(p.v).some(x=>String(x).trim())&&!['partos','mastitis','secado','celos','inseminadas','entoradas'].some(k=>p[k].length)}
+async function subir(){
+  if(!cfg.hoja||!navigator.onLine)return;
+  const h=LS.get(K_HIST,[]);let ch=false;
+  for(const it of h.filter(x=>!x.subido)){
+    try{
+      await fetch(cfg.hoja,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({clave:cfg.clave,tambo:cfg.tambo,parte:it.data})});
+      it.subido=new Date().toISOString();ch=true;
+    }catch(e){break}
+  }
+  if(ch){LS.set(K_HIST,h);paintHist()}
+}
+$('#enviar').onclick=()=>{
+  const c=clean(P);if(vacio(c)){toast('El parte está vacío');return}
+  const h=LS.get(K_HIST,[]).filter(x=>x.data.id!==c.id);
+  h.unshift({data:c,enviado:new Date().toISOString(),subido:null});LS.set(K_HIST,h.slice(0,60));
+  const txt=resumen(c);
+  if(cfg.wa)window.open('https://wa.me/'+cfg.wa+'?text='+encodeURIComponent(txt),'_blank');
+  else if(navigator.share)navigator.share({text:txt}).catch(()=>{});
+  P=blank();save();paintAll();paintHist();subir();window.scrollTo({top:0});
+  toast(cfg.hoja?(navigator.onLine?'Parte enviado':'Guardado. Se manda a la planilla cuando haya señal'):'Parte guardado');
+};
+$('#nuevo').onclick=()=>{if(!vacio(P)&&!confirm('¿Borrar lo cargado en este parte?'))return;P=blank();save();paintAll()};
+
+function paintHist(){
+  const h=LS.get(K_HIST,[]);
+  $('#hist').innerHTML=h.length?h.slice(0,30).map((it,i)=>{const p=it.data,tv=num(p.v['tam.alto.v'])+num(p.v['tam.bajo.v']),tl=num(p.v['tam.alto.l'])+num(p.v['tam.bajo.l']);
+    return `<li><div class="d">${dmy(p.fecha)}<small>${tv?fmt(tv)+' vacas · ':''}${tl?fmt(tl)+' L':''}${p.partos.length?' · '+p.partos.length+' parto'+(p.partos.length>1?'s':''):''}</small></div>
+    ${cfg.hoja?`<span class="st ${it.subido?'ok':'pend'}">${it.subido?'En planilla':'Pendiente'}</span>`:''}
+    <button type="button" class="btn ghost sm" data-re="${i}">Reenviar</button></li>`}).join(''):'<li><span class="empty">Todavía no se envió ningún parte desde este teléfono.</span></li>';
+}
+$('#hist').onclick=e=>{const b=e.target.closest('[data-re]');if(!b)return;const it=LS.get(K_HIST,[])[+b.dataset.re];const txt=resumen(it.data);
+  if(cfg.wa)window.open('https://wa.me/'+cfg.wa+'?text='+encodeURIComponent(txt),'_blank');else if(navigator.share)navigator.share({text:txt}).catch(()=>{})};
+
+/* ---------- Señal ---------- */
+function net(){const on=navigator.onLine;const n=$('#net');n.textContent=on?'En línea':'Sin señal';n.classList.toggle('off',!on);if(on)subir()}
+addEventListener('online',net);addEventListener('offline',net);
+
+paintCfg();paintAll();paintHist();net();
+if(!cfg.tambo&&!cfg.wa)$('#cfgbox').open=true;
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
+}
+</script>
+</body>
+</html>
