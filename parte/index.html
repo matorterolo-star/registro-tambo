@@ -318,6 +318,63 @@ function resumen(p){
   return L.join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
 
+
+/* ---------- Imagen del parte (PNG para WhatsApp) ---------- */
+function imagen(p){
+  const W=1080,PAD=56,F='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',FC='"Barlow Condensed","Roboto Condensed","Arial Narrow",'+F;
+  const NAV='#12274A',ACC='#1F4FA3',SOFT='#DCE8FA',LINE='#D3DBE7',INK='#0D1A33',MUT='#53627B',BG='#EEF2F7';
+  const v=k=>(p.v[k]??'').toString().trim();
+  const cv=document.createElement('canvas'),x=cv.getContext('2d');
+  // primero se mide (dry run) y después se dibuja
+  const run=draw=>{
+    let y=0;const T=(t,X,Y,font,col,al='left')=>{if(draw){x.font=font;x.fillStyle=col;x.textAlign=al;x.fillText(t,X,Y)}};
+    const R=(X,Y,w,h,r,col)=>{if(draw){x.fillStyle=col;x.beginPath();x.roundRect(X,Y,w,h,r);x.fill()}};
+    const wrap=(t,font,maxW)=>{x.font=font;const out=[];let line='';for(const w of String(t).split(/\s+/)){const tt=line?line+' '+w:w;if(x.measureText(tt).width>maxW&&line){out.push(line);line=w}else line=tt}if(line)out.push(line);return out};
+    // encabezado
+    R(0,0,W,210,0,NAV);
+    T('PARTE DIARIO',PAD,92,'700 64px '+FC,'#fff');
+    T(cfg.tambo||'del tambo',PAD,146,'500 34px '+F,'#C9D5EA');
+    T(dmy(p.fecha),W-PAD,92,'700 56px '+FC,'#fff','right');
+    const dd=new Date(p.fecha+'T12:00');T(dd.toLocaleDateString('es-UY',{weekday:'long'}).replace(/^./,c=>c.toUpperCase()),W-PAD,146,'500 32px '+F,'#C9D5EA','right');
+    y=210;
+    const card=(title,hgt,fn)=>{y+=28;R(PAD-16,y,W-2*(PAD-16),hgt,28,'#fff');T(title.toUpperCase(),PAD+14,y+56,'700 36px '+FC,INK);fn(y+80);y+=hgt};
+    // tambo: tres números grandes
+    const tv=num(v('tam.alto.v'))+num(v('tam.bajo.v')),tl=num(v('tam.alto.l'))+num(v('tam.bajo.l'));
+    if(tv||tl){
+      card('Tambo',250,Y=>{const bw=(W-2*PAD-2*16-28)/3;[[tv?fmt(tv):'–','vacas en ordeñe'],[tl?fmt(tl):'–','litros'],[tv&&tl?fmt(tl/tv):'–','litros por vaca']].forEach(([n,l],i)=>{const X=PAD+14+i*(bw+14);R(X,Y,bw,140,20,SOFT);T(n,X+bw/2,Y+82,'700 70px '+FC,INK,'center');T(l,X+bw/2,Y+120,'500 26px '+F,MUT,'center')})});
+    }
+    // tablas alto / bajo
+    const tabla=(title,rows,unit)=>{rows=rows.filter(r=>r[1]||r[2]);if(!rows.length)return;
+      card(title,92+44+rows.length*62,Y=>{const c1=W*0.5,c2=W*0.76;if(unit)T(unit,W-PAD-14,Y-24,'500 24px '+F,MUT,'right');
+        T('ALTO',c1,Y+8,'700 22px '+F,MUT,'center');T('BAJO',c2,Y+8,'700 22px '+F,MUT,'center');
+        rows.forEach((r,i)=>{const yy=Y+44+i*62;if(i)R(PAD+14,yy-4,W-2*PAD-28,2,0,LINE);T(r[0],PAD+14,yy+42,'600 32px '+F,INK);T(r[1]||'–',c1,yy+44,'700 42px '+FC,r[1]?INK:MUT,'center');T(r[2]||'–',c2,yy+44,'700 42px '+FC,r[2]?INK:MUT,'center')})})};
+    tabla('Detalle del tambo',[['Vacas',v('tam.alto.v'),v('tam.bajo.v')],['Litros',v('tam.alto.l'),v('tam.bajo.l')],['Tratam. (vacas · L)',[v('tam.trat.v'),v('tam.trat.l')].filter(Boolean).join(' · '),''],['Calostro (vacas · L)',[v('tam.cal.v'),v('tam.cal.l')].filter(Boolean).join(' · '),'']]);
+    tabla('Pastoreo',[['Mañana',v('past.am.alto'),v('past.am.bajo')],['Tarde',v('past.pm.alto'),v('past.pm.bajo')]]);
+    tabla('Comida',[['Ración',v('com.racion.alto'),v('com.racion.bajo')],['Silo maíz',v('com.silo.alto'),v('com.silo.bajo')],['Fardos',v('com.fardos.alto'),v('com.fardos.bajo')],['Silopack',v('com.silopack.alto'),v('com.silopack.bajo')]],'kg / unid.');
+    // listas de vacas
+    const lista=(title,items)=>{items=items.filter(Boolean);if(!items.length)return;const lines=items.flatMap(t=>wrap(t,'500 32px '+F,W-2*PAD-40));
+      card(title,96+lines.length*48,Y=>lines.forEach((l,i)=>T(l,PAD+14,Y+28+i*48,'500 32px '+F,INK)))};
+    lista('Partos',p.partos.map(r=>`Vaca ${r.vaca||'?'} · ${r.tipo}${r.sexo?' · '+r.sexo:''}${r.ternero?' · ternero '+r.ternero:''}`));
+    lista('Reproducción',[p.celos.length&&'Celos: '+p.celos.map(a=>a.vaca).join(', '),p.inseminadas.length&&'Inseminadas: '+p.inseminadas.map(a=>a.vaca+(a.toro?' ('+a.toro+')':'')).join(', '),p.entoradas.length&&'Entoradas: '+p.entoradas.map(a=>a.vaca).join(', ')]);
+    lista('Mastitis',p.mastitis.map(r=>`Vaca ${r.vaca}${r.cuartos.length?' · '+r.cuartos.join(' '):''}${r.antib?' · '+r.antib:''} · día ${r.dia}`));
+    lista('Secado',p.secado.map(r=>`Vaca ${r.vaca}${r.prod?' · '+r.prod:''}`));
+    lista('Observaciones',[v('obs')]);
+    y+=40;
+    if(p.personal.length)T('Personal: '+p.personal.join(', '),PAD,y,'500 28px '+F,MUT);
+    T('Parte diario del tambo',W-PAD,y,'500 24px '+F,MUT,'right');
+    return y+44;
+  };
+  cv.width=W;cv.height=10;const H=run(false);cv.width=W;cv.height=H;x.fillStyle=BG;x.fillRect(0,0,W,H);run(true);
+  const b64=atob(cv.toDataURL('image/png').split(',')[1]),u=new Uint8Array(b64.length);for(let i=0;i<b64.length;i++)u[i]=b64.charCodeAt(i);
+  return new File([u],`Parte ${dmy(p.fecha).replace(/\//g,'-')}.png`,{type:'image/png'});
+}
+function mandar(p){
+  let f;try{f=imagen(p)}catch(e){}
+  if(f&&navigator.canShare&&navigator.canShare({files:[f]})){
+    navigator.share({files:[f]}).catch(e=>{if(e&&e.name!=='AbortError')wa(resumen(p))});return}
+  wa(resumen(p));
+}
+
 /* ---------- Envío: historial local + planilla (cola sin señal) + WhatsApp ---------- */
 function clean(p){const c=JSON.parse(JSON.stringify(p));c.partos=c.partos.filter(r=>r.vaca||r.ternero);c.mastitis=c.mastitis.filter(r=>r.vaca);c.secado=c.secado.filter(r=>r.vaca);return c}
 function vacio(p){return !Object.values(p.v).some(x=>String(x).trim())&&!['partos','mastitis','secado','celos','inseminadas','entoradas'].some(k=>p[k].length)}
@@ -336,8 +393,7 @@ $('#enviar').onclick=()=>{
   const c=clean(P);if(vacio(c)){toast('El parte está vacío');return}
   const h=LS.get(K_HIST,[]).filter(x=>x.data.id!==c.id);
   h.unshift({data:c,enviado:new Date().toISOString(),subido:null});LS.set(K_HIST,h.slice(0,60));
-  const txt=resumen(c);
-  wa(txt);
+  mandar(c);
   P=blank();save();paintAll();paintHist();subir();window.scrollTo({top:0});
   toast(cfg.hoja?(navigator.onLine?'Parte enviado':'Guardado. Se manda a la planilla cuando haya señal'):'Parte guardado');
 };
@@ -350,8 +406,7 @@ function paintHist(){
     ${cfg.hoja?`<span class="st ${it.subido?'ok':'pend'}">${it.subido?'En planilla':'Pendiente'}</span>`:''}
     <button type="button" class="btn ghost sm" data-re="${i}">Reenviar</button></li>`}).join(''):'<li><span class="empty">Todavía no se envió ningún parte desde este teléfono.</span></li>';
 }
-$('#hist').onclick=e=>{const b=e.target.closest('[data-re]');if(!b)return;const it=LS.get(K_HIST,[])[+b.dataset.re];const txt=resumen(it.data);
-  wa(txt)};
+$('#hist').onclick=e=>{const b=e.target.closest('[data-re]');if(!b)return;const it=LS.get(K_HIST,[])[+b.dataset.re];mandar(it.data)};
 /* Con número va directo a ese chat; sin número WhatsApp deja elegir el chat o el grupo */
 function wa(txt){window.open('https://wa.me/'+(cfg.wa||'')+'?text='+encodeURIComponent(txt),'_blank')}
 
