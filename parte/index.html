@@ -208,7 +208,7 @@ details[open].card>summary{margin-bottom:10px}
     <label for="c-pers">Personal (separado por comas)</label><input id="c-pers">
     <label for="c-toros">Toros / semen (separados por comas)</label><input id="c-toros" placeholder="Murdoch, Siemers…">
     <label for="c-ins">Inseminadores (separados por comas)</label><input id="c-ins" placeholder="Lucas, Damián…">
-    <p class="note">Esto normalmente viene cargado en el link que te pasan. Si no hay señal, los partes quedan guardados y se mandan a la planilla solos cuando vuelve.</p>
+    <p class="note">Personal, toros e inseminadores se comparten con todos los teléfonos del tambo. El resto normalmente viene cargado en el link que te pasan. Si no hay señal, los partes quedan guardados y se mandan a la planilla solos cuando vuelve.</p>
     <p class="note"><button type="button" class="btn ghost sm" id="c-save">Guardar ajustes</button></p>
   </details>
 </main>
@@ -242,7 +242,9 @@ function paintCfg(){
   $('#tname').textContent=cfg.tambo||'del tambo';
   $('#c-tambo').value=cfg.tambo;$('#c-wa').value=cfg.wa;$('#c-hoja').value=cfg.hoja;$('#c-clave').value=cfg.clave;$('#c-pers').value=cfg.pers;$('#c-toros').value=cfg.toros||'';$('#c-ins').value=cfg.ins||'';
 }
-$('#c-save').onclick=()=>{cfg={tambo:$('#c-tambo').value.trim(),wa:$('#c-wa').value.replace(/\D/g,''),hoja:$('#c-hoja').value.trim(),clave:$('#c-clave').value.trim(),pers:$('#c-pers').value,toros:$('#c-toros').value,ins:$('#c-ins').value};LS.set(K_CFG,cfg);paintCfg();paintWho();paintChips();toast('Ajustes guardados')};
+$('#c-save').onclick=()=>{cfg={tambo:$('#c-tambo').value.trim(),wa:$('#c-wa').value.replace(/\D/g,''),hoja:$('#c-hoja').value.trim(),clave:$('#c-clave').value.trim(),pers:$('#c-pers').value,toros:$('#c-toros').value,ins:$('#c-ins').value};LS.set(K_CFG,cfg);paintCfg();paintWho();paintChips();
+  if(cfg.hoja){LS.set(K_AJP,1);subir();toast('Ajustes guardados para todos los teléfonos')}else toast('Ajustes guardados')};
+const K_AJP='parte-ajustes-pend';
 
 /* ---------- Estado del parte ---------- */
 const blank=()=>({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:iso(new Date()),v:{},partos:[],mastitis:[],secado:[],celos:[],inseminadas:[],entoradas:[],personal:[]});
@@ -415,6 +417,7 @@ function clean(p){const c=JSON.parse(JSON.stringify(p));c.partos=c.partos.filter
 function vacio(p){return !Object.values(p.v).some(x=>String(x).trim())&&!['partos','mastitis','secado','celos','inseminadas','entoradas'].some(k=>p[k].length)}
 async function subir(){
   if(!cfg.hoja||!navigator.onLine)return;
+  if(LS.get(K_AJP,0)){try{await fetch(cfg.hoja,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({clave:cfg.clave,ajustes:{pers:cfg.pers,toros:cfg.toros||'',ins:cfg.ins||''}})});LS.set(K_AJP,0)}catch(e){}}
   const h=LS.get(K_HIST,[]);let ch=false;
   for(const it of h.filter(x=>!x.subido)){
     try{
@@ -452,7 +455,8 @@ function lista(){
 }
 async function bajar(){
   if(!cfg.hoja||!navigator.onLine)return;
-  try{const r=await fetch(cfg.hoja+'?clave='+encodeURIComponent(cfg.clave||''));const j=await r.json();if(j&&Array.isArray(j.partes)){LS.set(K_REM,j.partes);LS.set(K_REM+'-t',new Date().toISOString());paintHist()}}catch(e){}
+  try{const r=await fetch(cfg.hoja+'?clave='+encodeURIComponent(cfg.clave||''));const j=await r.json();if(j&&j.ajustes&&!LS.get(K_AJP,0)){let ch=false;for(const k of ['pers','toros','ins'])if(j.ajustes[k]&&j.ajustes[k]!==cfg[k]){cfg[k]=j.ajustes[k];ch=true}if(ch){LS.set(K_CFG,cfg);paintCfg();paintWho();paintChips()}}
+    if(j&&Array.isArray(j.partes)){LS.set(K_REM,j.partes);LS.set(K_REM+'-t',new Date().toISOString());paintHist()}}catch(e){}
 }
 function paintHist(){
   const h=LIST=lista();

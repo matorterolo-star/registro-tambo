@@ -49,6 +49,29 @@ function borrar_(ss, id) {
   });
 }
 
+// Ajustes compartidos por todos los teléfonos (también se pueden escribir a mano en la hoja "Ajustes")
+const AJ = [['pers', 'Personal'], ['toros', 'Toros / semen'], ['ins', 'Inseminadores']];
+function hojaAj_(ss) {
+  let h = ss.getSheetByName('Ajustes');
+  if (!h) {
+    h = ss.insertSheet('Ajustes');
+    h.getRange(1, 1, 1, 2).setValues([['Ajuste', 'Valor (separado por comas)']]).setFontWeight('bold').setBackground('#3A3F45').setFontColor('#FFFFFF');
+    h.getRange(2, 1, AJ.length, 1).setValues(AJ.map(a => [a[1]])).setFontWeight('bold');
+    h.setColumnWidth(1, 160); h.setColumnWidth(2, 520); h.setFrozenRows(1);
+  }
+  return h;
+}
+function leerAj_(ss) {
+  const h = ss.getSheetByName('Ajustes'); if (!h) return null;
+  const vals = h.getRange(2, 1, AJ.length, 2).getValues(), out = {};
+  AJ.forEach(([k, nombre]) => { const f = vals.find(r => r[0] === nombre); if (f) out[k] = String(f[1] || ''); });
+  return out;
+}
+function escribirAj_(ss, aj) {
+  const h = hojaAj_(ss), vals = h.getRange(2, 1, AJ.length, 1).getValues().flat();
+  AJ.forEach(([k, nombre]) => { const i = vals.indexOf(nombre); if (i > -1 && aj[k] !== undefined) h.getRange(i + 2, 2).setValue(aj[k]); });
+}
+
 function doPost(e) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -56,6 +79,7 @@ function doPost(e) {
     if (body.clave !== CLAVE) return ContentService.createTextOutput('clave incorrecta');
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     if (body.borrar) { borrar_(ss, body.borrar); return ContentService.createTextOutput('borrado'); }
+    if (body.ajustes) { escribirAj_(ss, body.ajustes); return ContentService.createTextOutput('ajustes'); }
     const p = body.parte, t = body.tambo || '', v = p.v || {}, id = p.id, fecha = f_(p.fecha);
     const partes = hoja_(ss, 'Partes');
     const ids = partes.getRange(1, HOJAS.Partes.indexOf('ID') + 1, Math.max(partes.getLastRow(), 1), 1).getValues().flat();
@@ -90,12 +114,13 @@ function doPost(e) {
 function doGet(e) {
   const out = x => ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);
   if (!e || !e.parameter || e.parameter.clave !== CLAVE) return out({ error: 'clave' });
-  const h = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Partes');
-  if (!h || h.getLastRow() < 2) return out({ partes: [] });
+  const ss = SpreadsheetApp.getActiveSpreadsheet(); hojaAj_(ss); const aj = leerAj_(ss);
+  const h = ss.getSheetByName('Partes');
+  if (!h || h.getLastRow() < 2) return out({ partes: [], ajustes: aj });
   const n = HOJAS.Partes.length, desde = Math.max(2, h.getLastRow() - 59);
   const filas = h.getRange(desde, n - 1, h.getLastRow() - desde + 1, 2).getValues();
   const partes = filas.map(f => { try { return JSON.parse(f[0]); } catch (err) { return null; } }).filter(Boolean)
     .sort((a, b) => b.fecha < a.fecha ? -1 : b.fecha > a.fecha ? 1 : 0);
-  return out({ partes: partes });
+  return out({ partes: partes, ajustes: aj });
 }
 
