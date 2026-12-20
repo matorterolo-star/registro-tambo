@@ -211,7 +211,7 @@ details[open].card>summary{margin-bottom:10px}
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const K_CFG='parte-cfg',K_DRAFT='parte-borrador',K_HIST='parte-historial',K_DEL='parte-borrar';
+const K_CFG='parte-cfg',K_DRAFT='parte-borrador',K_HIST='parte-historial',K_DEL='parte-borrar',K_REM='parte-planilla';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
 const dmy=s=>s?s.split('-').reverse().join('/'):'';
@@ -300,7 +300,7 @@ $('#who').onclick=e=>{const b=e.target.closest('[data-who]');if(!b)return;const 
 
 /* ---------- Copiar del último parte ---------- */
 $('#copiar').onclick=()=>{
-  const h=LS.get(K_HIST,[]);if(!h.length){toast('Todavía no hay un parte anterior');return}
+  const h=lista();if(!h.length){toast('Todavía no hay un parte anterior');return}
   const last=h[0].data;for(const k in last.v)if(k.startsWith('past.')||k.startsWith('com.'))P.v[k]=last.v[k];
   save();paintAll();toast('Copiado del parte del '+dmy(last.fecha));
 };
@@ -403,8 +403,10 @@ async function subir(){
   // partes borrados en el teléfono que ya estaban en la planilla
   const del=LS.get(K_DEL,[]);
   while(del.length){
-    try{await fetch(cfg.hoja,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({clave:cfg.clave,borrar:del[0]})});del.shift();LS.set(K_DEL,del)}catch(e){break}
+    try{await fetch(cfg.hoja,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({clave:cfg.clave,borrar:del[0]})});
+      const rem=LS.get(K_REM,null);if(rem)LS.set(K_REM,rem.filter(x=>x.id!==del[0]));del.shift();LS.set(K_DEL,del)}catch(e){break}
   }
+  await bajar();
 }
 $('#enviar').onclick=()=>{
   const c=clean(P);if(vacio(c)){toast('El parte está vacío');return}
@@ -416,28 +418,41 @@ $('#enviar').onclick=()=>{
 };
 $('#nuevo').onclick=()=>{if(!vacio(P)&&!P.corregido&&!confirm('¿Borrar lo cargado en este parte?'))return;P=blank();save();paintAll()};
 
+/* Lista compartida: lo de la planilla (todos los teléfonos) + lo de este teléfono que todavía no subió */
+let LIST=[];
+function lista(){
+  const loc=LS.get(K_HIST,[]),rem=LS.get(K_REM,null),del=new Set(LS.get(K_DEL,[])),m=new Map();
+  if(rem)rem.forEach(p=>{if(!del.has(p.id))m.set(p.id,{data:p,subido:true})});
+  const rt=LS.get(K_REM+'-t','');
+  loc.forEach(it=>{if(del.has(it.data.id))return;if(!it.subido||!cfg.hoja||!rem||(!m.has(it.data.id)&&new Date(rt)-new Date(it.subido)<12e4))m.set(it.data.id,it)});
+  return [...m.values()].sort((a,b)=>a.data.fecha<b.data.fecha?1:a.data.fecha>b.data.fecha?-1:0);
+}
+async function bajar(){
+  if(!cfg.hoja||!navigator.onLine)return;
+  try{const r=await fetch(cfg.hoja+'?clave='+encodeURIComponent(cfg.clave||''));const j=await r.json();if(j&&Array.isArray(j.partes)){LS.set(K_REM,j.partes);LS.set(K_REM+'-t',new Date().toISOString());paintHist()}}catch(e){}
+}
 function paintHist(){
-  const h=LS.get(K_HIST,[]);
+  const h=LIST=lista();
   $('#hist').innerHTML=h.length?h.slice(0,30).map((it,i)=>{const p=it.data,tv=num(p.v['tam.alto.v'])+num(p.v['tam.bajo.v']),tl=num(p.v['tam.alto.l'])+num(p.v['tam.bajo.l']);
     return `<li><div class="d">${dmy(p.fecha)}<small>${tv?fmt(tv)+' vacas · ':''}${tl?fmt(tl)+' L':''}${p.partos.length?' · '+p.partos.length+' parto'+(p.partos.length>1?'s':''):''}</small></div>
     ${cfg.hoja?`<span class="st ${it.subido?'ok':'pend'}">${it.subido?'En planilla':'Pendiente'}</span>`:''}
-    <span class="b"><button type="button" class="btn ghost sm" data-ed="${i}">Corregir</button><button type="button" class="btn ghost sm" data-re="${i}">Reenviar</button><button type="button" class="btn ghost sm del" aria-label="Borrar parte del ${dmy(p.fecha)}" data-bo="${i}">Borrar</button></span></li>`}).join(''):'<li><span class="empty">Todavía no se envió ningún parte desde este teléfono.</span></li>';
+    <span class="b"><button type="button" class="btn ghost sm" data-ed="${i}">Corregir</button><button type="button" class="btn ghost sm" data-re="${i}">Reenviar</button><button type="button" class="btn ghost sm del" aria-label="Borrar parte del ${dmy(p.fecha)}" data-bo="${i}">Borrar</button></span></li>`}).join(''):'<li><span class="empty">Todavía no hay partes enviados.</span></li>';
 }
 $('#hist').onclick=e=>{
   const ed=e.target.closest('[data-ed]');
-  if(ed){const it=LS.get(K_HIST,[])[+ed.dataset.ed];
+  if(ed){const it=LIST[+ed.dataset.ed];
     if(!vacio(P)&&P.id!==it.data.id&&!confirm('Tenés un parte a medio cargar. ¿Dejarlo de lado para corregir el del '+dmy(it.data.fecha)+'?'))return;
     P=JSON.parse(JSON.stringify(it.data));P.corregido=true;
     for(const t of ['partos','mastitis','secado','celos','inseminadas','entoradas','personal'])P[t]=P[t]||[];
     save();paintAll();window.scrollTo({top:0,behavior:'smooth'});return}
   const bo=e.target.closest('[data-bo]');
-  if(bo){const h=LS.get(K_HIST,[]),it=h[+bo.dataset.bo];
+  if(bo){const it=LIST[+bo.dataset.bo];
     if(!confirm('¿Borrar el parte del '+dmy(it.data.fecha)+'?'+(cfg.hoja?' También se borra de la planilla.':'')+' Si ya llegó al grupo, el mensaje se borra en WhatsApp.'))return;
-    h.splice(+bo.dataset.bo,1);LS.set(K_HIST,h);
+    LS.set(K_HIST,LS.get(K_HIST,[]).filter(x=>x.data.id!==it.data.id));
     if(it.subido){const d=LS.get(K_DEL,[]);d.push(it.data.id);LS.set(K_DEL,d)}
     if(P.id===it.data.id){P=blank();save();paintAll()}
     paintHist();subir();toast('Parte borrado');return}
-  const b=e.target.closest('[data-re]');if(!b)return;const it=LS.get(K_HIST,[])[+b.dataset.re];mandar(it.data)};
+  const b=e.target.closest('[data-re]');if(!b)return;mandar(LIST[+b.dataset.re].data)};
 $('#editcancel').onclick=()=>{P=blank();save();paintAll()};
 /* Con número va directo a ese chat; sin número WhatsApp deja elegir el chat o el grupo */
 function wa(txt){window.open('https://wa.me/'+(cfg.wa||'')+'?text='+encodeURIComponent(txt),'_blank')}
