@@ -91,9 +91,15 @@ textarea{min-height:70px;resize:vertical}
 .send .btn.ghost{flex:0 0 auto;background:var(--card)}
 .msg{font-size:14px;color:var(--mut);margin:8px 0 0;min-height:1.4em}
 .msg.err{color:var(--bad)}
+.fold>summary{font:700 21px/1.1 var(--fc)!important;letter-spacing:.01em;min-height:44px!important;gap:10px}
+.fold>summary .t{position:relative;padding-bottom:9px}
+.fold>summary .t::after{content:"";position:absolute;left:0;bottom:0;width:56px;height:3px;border-radius:2px;background:var(--org)}
+.fold>summary .cnt{font:600 14px/1 var(--ff);text-transform:none;color:var(--acc);background:color-mix(in srgb,var(--org) 14%,transparent);border-radius:99px;padding:5px 10px}
+.fold>summary .cnt:empty{display:none}
 details.card>summary{cursor:pointer;font:700 19px/1.1 var(--fc);text-transform:uppercase;min-height:30px;display:flex;align-items:center;list-style:none}
 details.card>summary::-webkit-details-marker{display:none}
-details.card>summary::after{content:"▾";margin-left:auto;color:var(--mut)}
+details.card>summary::after{content:"";flex:none;width:11px;height:11px;border-right:3px solid var(--mut);border-bottom:3px solid var(--mut);transform:rotate(45deg);margin:0 8px 5px auto;transition:transform .2s}
+details.card[open]>summary::after{transform:rotate(-135deg);margin-bottom:-5px}
 details[open].card>summary{margin-bottom:10px}
 .hist{list-style:none;margin:0;padding:0}
 .hist li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -162,14 +168,14 @@ details[open].card>summary{margin-bottom:10px}
     </div>
   </section>
 
-  <section class="card">
-    <h2>Partos</h2>
+  <details class="card fold" id="f-partos">
+    <summary><span class="t">Partos</span><span class="cnt" id="cnt-partos"></span></summary>
     <div class="pform" id="pform"></div>
     <div class="plist" id="r-partos"></div>
-  </section>
+  </details>
 
-  <section class="card">
-    <h2>Reproducción</h2>
+  <details class="card fold" id="f-repro">
+    <summary><span class="t">Reproducción</span><span class="cnt" id="cnt-repro"></span></summary>
     <div class="sub">Celos</div>
     <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="celos" enterkeyhint="done"><button type="button" class="btn" data-addto="celos">Agregar</button></div>
     <div class="pills" id="l-celos"></div>
@@ -183,7 +189,7 @@ details[open].card>summary{margin-bottom:10px}
     <div class="sub">Entoradas</div>
     <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="entoradas" enterkeyhint="done"><button type="button" class="btn" data-addto="entoradas">Agregar</button></div>
     <div class="pills" id="l-entoradas"></div>
-  </section>
+  </details>
 
   <section class="card">
     <h2>Mastitis <button type="button" class="btn ghost sm" data-addrec="mastitis">+ Vaca</button></h2>
@@ -195,10 +201,10 @@ details[open].card>summary{margin-bottom:10px}
     <div class="recs" id="r-secado"></div>
   </section>
 
-  <section class="card">
-    <h2>Personal</h2>
+  <details class="card fold" id="f-personal">
+    <summary><span class="t">Personal</span><span class="cnt" id="cnt-personal"></span></summary>
     <div class="who" id="who"></div>
-  </section>
+  </details>
 
   <section class="card">
     <h2>Observaciones</h2>
@@ -260,7 +266,7 @@ const K_AJP='parte-ajustes-pend';
 /* ---------- Estado del parte ---------- */
 const blank=()=>({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:iso(new Date()),v:{},partos:[],mastitis:[],secado:[],celos:[],inseminadas:[],entoradas:[],personal:[]});
 let P=LS.get(K_DRAFT,null)||blank();
-const save=()=>{LS.set(K_DRAFT,P)};
+const save=()=>{LS.set(K_DRAFT,P);cuentas()};
 
 function paintAll(){
   $('#fecha').value=P.fecha;paintDQ();
@@ -268,7 +274,7 @@ function paintAll(){
   for(const t of ['mastitis','secado'])paintRecs(t);
   paintPartos();
   for(const t of ['celos','inseminadas','entoradas'])paintList(t);
-  paintWho();totals();
+  paintWho();totals();cuentas();
   const ed=!!P.corregido;$('#editbar').hidden=!ed;if(ed)$('#edittxt').textContent='Corrigiendo el parte del '+dmy(P.fecha);
   $('#enviar').textContent=ed?'Enviar corrección':'Enviar parte';
 }
@@ -370,6 +376,12 @@ document.addEventListener('click',e=>{
 });
 
 /* ---------- Personal ---------- */
+function cuentas(){
+  const np=new Set(P.partos.map(r=>r.vaca)).size,nr=P.celos.length+P.inseminadas.length+P.entoradas.length;
+  $('#cnt-partos').textContent=np?np+(np>1?' partos':' parto'):'';
+  $('#cnt-repro').textContent=[P.celos.length&&P.celos.length+(P.celos.length>1?' celos':' celo'),P.inseminadas.length&&P.inseminadas.length+' insem.',P.entoradas.length&&P.entoradas.length+' entor.'].filter(Boolean).join(' · ');
+  $('#cnt-personal').textContent=P.personal.join(', ');
+}
 function paintWho(){const names=cfg.pers.split(',').map(s=>s.trim()).filter(Boolean);$('#who').innerHTML=names.map(n=>`<button type="button" data-who="${esc(n)}" aria-pressed="${P.personal.includes(n)}">${esc(n)}</button>`).join('')}
 $('#who').onclick=e=>{const b=e.target.closest('[data-who]');if(!b)return;const n=b.dataset.who;P.personal=P.personal.includes(n)?P.personal.filter(x=>x!==n):[...P.personal,n];b.setAttribute('aria-pressed',P.personal.includes(n));save()};
 
