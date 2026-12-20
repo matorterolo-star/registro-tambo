@@ -100,10 +100,16 @@ textarea{min-height:70px;resize:vertical}
 .fold>summary{font:700 21px/1.1 var(--fc)!important;letter-spacing:.01em;min-height:44px!important;gap:10px}
 .fold>summary .t{position:relative;padding-bottom:9px}
 .fold>summary .t::after{content:"";position:absolute;left:0;bottom:0;width:56px;height:3px;border-radius:2px;background:var(--org)}
-.fold>summary .cnt{font:600 14px/1 var(--ff);text-transform:none;color:var(--acc);background:color-mix(in srgb,var(--org) 14%,transparent);border-radius:99px;padding:5px 10px}
-.fold>summary .cnt:empty{display:none}
-.fold[open]>summary .cnt{display:none}
-.fold>summary .cnt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.fold>summary .cnt{font:500 14px/1.2 var(--ff);text-transform:none;letter-spacing:0;color:var(--mut);flex:1;text-align:right}
+.fold>summary .okc{display:none;flex:none;width:26px;height:26px;border-radius:50%;background:var(--ok);color:#fff;font:700 15px/26px var(--ff);text-align:center}
+.fold.full>summary .okc{display:block}
+.fold.full:not([open]){background:light-dark(#ECEDEF,#33363B)}
+.fold.full>summary .t::after{background:light-dark(#B9BCC2,#5A5F66)}
+.unid{margin:-4px 0 8px;font-size:13px;color:var(--mut);text-align:right}
+.addrow{margin:0 0 10px}
+.fold[open]>summary .cnt{visibility:hidden}
+.fold>summary::after{margin-left:6px!important}
+.fold>summary .cnt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 details.card>summary{cursor:pointer;font:700 19px/1.1 var(--fc);text-transform:uppercase;min-height:30px;display:flex;align-items:center;list-style:none}
 details.card>summary::-webkit-details-marker{display:none}
 details.card>summary::after{content:"";flex:none;width:11px;height:11px;border-right:3px solid var(--mut);border-bottom:3px solid var(--mut);transform:rotate(45deg);margin:0 8px 5px auto;transition:transform .2s}
@@ -125,6 +131,9 @@ details[open].card>summary{margin-bottom:10px}
 .hist li{flex-wrap:wrap}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--nav);color:#fff;border-radius:12px;padding:12px 16px;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:92vw;font-size:15px;z-index:9}
 .toast[hidden]{display:none}
+/* Títulos de secciones: minúscula normal y sin raya (opción 1) */
+details.card>summary,.fold>summary{text-transform:none!important;font:700 20px/1.2 var(--ff)!important;letter-spacing:0!important}
+.fold>summary .t{padding-bottom:0}.fold>summary .t::after{display:none}
 @media(max-width:380px){.grid{grid-template-columns:minmax(66px,1fr) minmax(0,1fr) minmax(0,1fr)}h1{font-size:25px}}
 </style>
 </head>
@@ -139,17 +148,18 @@ details[open].card>summary{margin-bottom:10px}
 
 <main id="form">
   <div class="editbar" id="editbar" hidden><span id="edittxt"></span><button type="button" class="btn ghost sm" id="editcancel">Cancelar</button></div>
-  <section class="card">
-    <h2>Pastoreo</h2>
+  <details class="card fold" id="f-pastoreo">
+    <summary><span class="t">Pastoreo</span><span class="cnt" id="cnt-pastoreo"></span><span class="okc" aria-hidden="true">✓</span></summary>
     <div class="grid">
       <span></span><span class="h">Alto</span><span class="h">Bajo</span>
       <span class="l">Mañana</span><input data-k="past.am.alto" placeholder="Parcela"><input data-k="past.am.bajo" placeholder="Parcela">
       <span class="l">Tarde</span><input data-k="past.pm.alto" placeholder="Parcela"><input data-k="past.pm.bajo" placeholder="Parcela">
     </div>
-  </section>
+  </details>
 
-  <section class="card">
-    <h2>Comida <span class="n">kg / unid.</span></h2>
+  <details class="card fold" id="f-comida">
+    <summary><span class="t">Comida</span><span class="cnt" id="cnt-comida"></span><span class="okc" aria-hidden="true">✓</span></summary>
+    <p class="unid">kg / unid.</p>
     <div class="grid">
       <span></span><span class="h">Alto</span><span class="h">Bajo</span>
       <span class="l">Ración</span><input class="nm" inputmode="decimal" data-k="com.racion.alto"><input class="nm" inputmode="decimal" data-k="com.racion.bajo">
@@ -158,10 +168,10 @@ details[open].card>summary{margin-bottom:10px}
       <span class="l">Silopack</span><input class="nm" inputmode="decimal" data-k="com.silopack.alto"><input class="nm" inputmode="decimal" data-k="com.silopack.bajo">
     </div>
     <p class="note"><button type="button" class="btn ghost sm" id="copiar">Copiar pastoreo y comida del último parte</button></p>
-  </section>
+  </details>
 
-  <section class="card">
-    <h2>Tambo</h2>
+  <details class="card fold" id="f-tambo">
+    <summary><span class="t">Tambo</span><span class="cnt" id="cnt-tambo"></span><span class="okc" aria-hidden="true">✓</span></summary>
     <div class="grid">
       <span></span><span class="h">Nº vacas</span><span class="h">Litros</span>
       <span class="l">Alto</span><input class="nm" inputmode="numeric" data-k="tam.alto.v"><input class="nm" inputmode="decimal" data-k="tam.alto.l">
@@ -174,16 +184,16 @@ details[open].card>summary{margin-bottom:10px}
       <div><b id="tl">–</b><span>litros alto + bajo</span></div>
       <div><b id="tlv">–</b><span>litros por vaca</span></div>
     </div>
-  </section>
+  </details>
 
   <details class="card fold" id="f-partos">
-    <summary><span class="t">Partos</span><span class="cnt" id="cnt-partos"></span></summary>
+    <summary><span class="t">Partos</span><span class="cnt" id="cnt-partos"></span><span class="okc" aria-hidden="true">✓</span></summary>
     <div class="pform" id="pform"></div>
     <div class="plist" id="r-partos"></div>
   </details>
 
   <details class="card fold" id="f-repro">
-    <summary><span class="t">Reproducción</span><span class="cnt" id="cnt-repro"></span></summary>
+    <summary><span class="t">Reproducción</span><span class="cnt" id="cnt-repro"></span><span class="okc" aria-hidden="true">✓</span></summary>
     <div class="tabs3" role="tablist">
       <button type="button" role="tab" data-rt="inseminadas">Inseminaciones<small id="rtc-inseminadas"></small></button>
       <button type="button" role="tab" data-rt="entoradas">Entore<small id="rtc-entoradas"></small></button>
@@ -208,25 +218,27 @@ details[open].card>summary{margin-bottom:10px}
     </div>
   </details>
 
-  <section class="card">
-    <h2>Mastitis <button type="button" class="btn ghost sm" data-addrec="mastitis">+ Vaca</button></h2>
+  <details class="card fold" id="f-mastitis">
+    <summary><span class="t">Mastitis</span><span class="cnt" id="cnt-mastitis"></span><span class="okc" aria-hidden="true">✓</span></summary>
+    <p class="addrow"><button type="button" class="btn ghost sm" data-addrec="mastitis">+ Vaca con mastitis</button></p>
     <div class="recs" id="r-mastitis"></div>
-  </section>
+  </details>
 
-  <section class="card">
-    <h2>Secado <button type="button" class="btn ghost sm" data-addrec="secado">+ Vaca</button></h2>
+  <details class="card fold" id="f-secado">
+    <summary><span class="t">Secado</span><span class="cnt" id="cnt-secado"></span><span class="okc" aria-hidden="true">✓</span></summary>
+    <p class="addrow"><button type="button" class="btn ghost sm" data-addrec="secado">+ Vaca a secar</button></p>
     <div class="recs" id="r-secado"></div>
-  </section>
+  </details>
 
   <details class="card fold" id="f-personal">
-    <summary><span class="t">Personal</span><span class="cnt" id="cnt-personal"></span></summary>
+    <summary><span class="t">Personal</span><span class="cnt" id="cnt-personal"></span><span class="okc" aria-hidden="true">✓</span></summary>
     <div class="who" id="who"></div>
   </details>
 
-  <section class="card">
-    <h2>Observaciones</h2>
+  <details class="card fold" id="f-obs">
+    <summary><span class="t">Observaciones</span><span class="cnt" id="cnt-obs"></span><span class="okc" aria-hidden="true">✓</span></summary>
     <textarea data-k="obs" placeholder="Algo que el veterinario o el dueño tengan que saber"></textarea>
-  </section>
+  </details>
 
   <details class="card" id="histbox">
     <summary>Partes enviados</summary>
@@ -285,6 +297,7 @@ const blank=()=>({id:'p'+Date.now().toString(36)+Math.random().toString(36).slic
 let P=LS.get(K_DRAFT,null)||blank();
 const save=()=>{LS.set(K_DRAFT,P);cuentas()};
 
+function plegar(){$$('details.fold').forEach(d=>d.open=d.id==='f-tambo')}
 function paintAll(){
   $('#fecha').value=P.fecha;paintDQ();
   $$('[data-k]').forEach(i=>{i.value=P.v[i.dataset.k]??''});
@@ -397,12 +410,24 @@ const K_RT='parte-repro-tab';
 function paintTabs(){const t=LS.get(K_RT,'inseminadas');
   $$('[data-rt]').forEach(b=>b.setAttribute('aria-selected',b.dataset.rt===t));$$('[data-rp]').forEach(d=>d.hidden=d.dataset.rp!==t)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rt]');if(!b)return;LS.set(K_RT,b.dataset.rt);paintTabs()});
+function setFold(k,res,full){const e=$('#cnt-'+k);if(e)e.textContent=res||'';const f=$('#f-'+k);if(f)f.classList.toggle('full',!!full)}
 function cuentas(){
+  const v=k=>String(P.v[k]??'').trim();
+  const pa=[['M','am'],['T','pm']].map(([n,k])=>[v(`past.${k}.alto`),v(`past.${k}.bajo`)].filter(Boolean).join('/')).filter(Boolean);
+  setFold('pastoreo',pa.join(' · '),pa.length);
+  const co=[['Ración','racion'],['Silo','silo'],['Fardos','fardos'],['Silopack','silopack']].filter(([n,k])=>v(`com.${k}.alto`)||v(`com.${k}.bajo`));
+  setFold('comida',co.map(x=>x[0]).join(' · '),co.length);
+  const tv=num(v('tam.alto.v'))+num(v('tam.bajo.v')),tl=num(v('tam.alto.l'))+num(v('tam.bajo.l'));
+  setFold('tambo',tv||tl?[tv&&fmt(tv)+' vacas',tl&&fmt(tl)+' L'].filter(Boolean).join(' · '):'',v('tam.alto.v')&&v('tam.alto.l'));
+  const nm=P.mastitis.filter(r=>r.vaca).length,ns=P.secado.filter(r=>r.vaca).length;
+  setFold('mastitis',nm?nm+(nm>1?' vacas':' vaca'):'',nm);
+  setFold('secado',ns?ns+(ns>1?' vacas':' vaca'):'',ns);
+  setFold('obs',v('obs')?'Con nota':'',v('obs'));
   for(const k of ['inseminadas','entoradas','celos']){const e=$('#rtc-'+k);if(e)e.textContent=P[k].length?String(P[k].length):''}
   const np=new Set(P.partos.map(r=>r.vaca)).size,nr=P.celos.length+P.inseminadas.length+P.entoradas.length;
-  $('#cnt-partos').textContent=np?np+(np>1?' partos':' parto'):'';
-  $('#cnt-repro').textContent=[P.celos.length&&P.celos.length+(P.celos.length>1?' celos':' celo'),P.inseminadas.length&&P.inseminadas.length+' insem.',P.entoradas.length&&P.entoradas.length+' entor.'].filter(Boolean).join(' · ');
-  $('#cnt-personal').textContent=P.personal.join(', ');
+  setFold('partos',np?np+(np>1?' partos':' parto'):'',np);
+  setFold('repro',[P.celos.length&&P.celos.length+(P.celos.length>1?' celos':' celo'),P.inseminadas.length&&P.inseminadas.length+' insem.',P.entoradas.length&&P.entoradas.length+' entor.'].filter(Boolean).join(' · '),nr);
+  setFold('personal',P.personal.join(', '),P.personal.length);
 }
 function paintWho(){const names=cfg.pers.split(',').map(s=>s.trim()).filter(Boolean);$('#who').innerHTML=names.map(n=>`<button type="button" data-who="${esc(n)}" aria-pressed="${P.personal.includes(n)}">${esc(n)}</button>`).join('')}
 $('#who').onclick=e=>{const b=e.target.closest('[data-who]');if(!b)return;const n=b.dataset.who;P.personal=P.personal.includes(n)?P.personal.filter(x=>x!==n):[...P.personal,n];b.setAttribute('aria-pressed',P.personal.includes(n));save()};
@@ -524,7 +549,7 @@ $('#enviar').onclick=()=>{
   const h=LS.get(K_HIST,[]),ix=h.findIndex(x=>x.data.id===c.id),it={data:c,enviado:new Date().toISOString(),subido:null};
   if(ix>-1)h[ix]=it;else h.unshift(it);LS.set(K_HIST,h.slice(0,60));
   mandar(c);
-  P=blank();save();paintAll();paintHist();subir();window.scrollTo({top:0});
+  P=blank();save();paintAll();plegar();paintHist();subir();window.scrollTo({top:0});
   toast(c.corregido?'Corrección enviada':cfg.hoja?(navigator.onLine?'Parte enviado':'Guardado. Se manda a la planilla cuando haya señal'):'Parte guardado');
 };
 $('#nuevo').onclick=()=>{if(!vacio(P)&&!P.corregido&&!confirm('¿Borrar lo cargado en este parte?'))return;P=blank();save();paintAll()};
@@ -573,7 +598,7 @@ function wa(txt){window.open('https://wa.me/'+(cfg.wa||'')+'?text='+encodeURICom
 function net(){const on=navigator.onLine;const n=$('#net');n.textContent=on?'En línea':'Sin señal';n.classList.toggle('off',!on);if(on)subir()}
 addEventListener('online',net);addEventListener('offline',net);
 
-paintCfg();paintChips();paintTabs();paintAll();paintHist();net();
+paintCfg();paintChips();paintTabs();paintAll();plegar();paintHist();net();
 if(!cfg.tambo&&!cfg.wa)$('#cfgbox').open=true;
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
 }
