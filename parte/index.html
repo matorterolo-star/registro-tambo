@@ -126,9 +126,18 @@ details[open].card>summary{margin-bottom:10px}
 .note{font-size:13px;color:var(--mut);margin:6px 0 0}
 .editbar{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--org) 14%,var(--card));border:2px solid var(--org);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-weight:600}
 .editbar[hidden]{display:none}.editbar span{flex:1}
-.hist .b{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.hist .b{display:flex;gap:6px;flex:1 0 100%}.hist .b .btn{flex:1}
 .hist .del{color:var(--bad)}
 .hist li{flex-wrap:wrap}
+.gear{flex:none;width:44px;height:44px;border:0;border-radius:12px;background:var(--nav2);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.gear svg{width:24px;height:24px}
+.sheet{position:fixed;inset:0;z-index:8;background:var(--bg);overflow-y:auto}
+.sheet[hidden]{display:none}
+.sheethd{position:sticky;top:0;background:var(--nav);color:#fff;border-bottom:5px solid var(--org);display:flex;align-items:center;gap:10px;padding:16px max(4vw,14px)}
+.sheethd b{flex:1;font:700 24px/1 var(--ff)}
+.sheethd .btn{background:var(--nav2);color:#fff;border:0}
+.sheetbd{max-width:720px;margin:auto;padding:14px max(4vw,14px) 40px}
+body.menu-open{overflow:hidden}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--nav);color:#fff;border-radius:12px;padding:12px 16px;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:92vw;font-size:15px;z-index:9}
 .toast[hidden]{display:none}
 /* Títulos de secciones: minúscula normal y sin raya (opción 1) */
@@ -139,7 +148,7 @@ details.card>summary,.fold>summary{text-transform:none!important;font:700 20px/1
 </head>
 <body>
 <header>
-  <div class="top"><h1>Parte diario<small id="tname">del tambo</small></h1><span class="net" id="net">En línea</span></div>
+  <div class="top"><h1>Parte diario<small id="tname">del tambo</small></h1><span class="net" id="net">En línea</span><button type="button" class="gear" id="gear" aria-label="Partes enviados y ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
   <div class="datebar">
     <input type="date" id="fecha" aria-label="Fecha del parte">
     <button type="button" data-d="0">Hoy</button><button type="button" data-d="1">Ayer</button>
@@ -240,6 +249,11 @@ details.card>summary,.fold>summary{text-transform:none!important;font:700 20px/1
     <textarea data-k="obs" placeholder="Algo que el veterinario o el dueño tengan que saber"></textarea>
   </details>
 
+</main>
+
+<div class="sheet" id="menu" hidden>
+  <div class="sheethd"><b>Menú</b><button type="button" class="btn ghost sm" id="menuclose">Volver al parte</button></div>
+  <div class="sheetbd">
   <details class="card" id="histbox">
     <summary>Partes enviados</summary>
     <ul class="hist" id="hist"></ul>
@@ -257,7 +271,8 @@ details.card>summary,.fold>summary{text-transform:none!important;font:700 20px/1
     <p class="note">Personal, toros e inseminadores se comparten con todos los teléfonos del tambo. El resto normalmente viene cargado en el link que te pasan. Si no hay señal, los partes quedan guardados y se mandan a la planilla solos cuando vuelve.</p>
     <p class="note"><button type="button" class="btn ghost sm" id="c-save">Guardar ajustes</button></p>
   </details>
-</main>
+  </div>
+</div>
 
 <div class="send"><div class="in">
   <button type="button" class="btn ghost" id="nuevo">Limpiar</button>
@@ -581,7 +596,7 @@ $('#hist').onclick=e=>{
     if(!vacio(P)&&P.id!==it.data.id&&!confirm('Tenés un parte a medio cargar. ¿Dejarlo de lado para corregir el del '+dmy(it.data.fecha)+'?'))return;
     P=JSON.parse(JSON.stringify(it.data));P.corregido=true;
     for(const t of ['partos','mastitis','secado','celos','inseminadas','entoradas','personal'])P[t]=P[t]||[];
-    save();paintAll();window.scrollTo({top:0,behavior:'smooth'});return}
+    save();paintAll();menu(false);window.scrollTo({top:0});return}
   const bo=e.target.closest('[data-bo]');
   if(bo){const it=LIST[+bo.dataset.bo];
     if(!confirm('¿Borrar el parte del '+dmy(it.data.fecha)+'?'+(cfg.hoja?' También se borra de la planilla.':'')+' Si ya llegó al grupo, el mensaje se borra en WhatsApp.'))return;
@@ -599,7 +614,9 @@ function net(){const on=navigator.onLine;const n=$('#net');n.textContent=on?'En 
 addEventListener('online',net);addEventListener('offline',net);
 
 paintCfg();paintChips();paintTabs();paintAll();plegar();paintHist();net();
-if(!cfg.tambo&&!cfg.wa)$('#cfgbox').open=true;
+function menu(on){$('#menu').hidden=!on;document.body.classList.toggle('menu-open',on);if(on){$('#histbox').open=true;bajar()}}
+$('#gear').onclick=()=>menu(true);$('#menuclose').onclick=()=>menu(false);
+if(!cfg.tambo&&!cfg.wa){menu(true);$('#cfgbox').open=true}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
 }
 </script>
