@@ -16,7 +16,7 @@ const HOJAS = {
            'Vacas tratam.','Litros tratam.','Vacas calostro','Litros calostro',
            'Pastoreo mañana alto','Pastoreo mañana bajo','Pastoreo tarde alto','Pastoreo tarde bajo',
            'Ración alto','Ración bajo','Silo maíz alto','Silo maíz bajo','Fardos alto','Fardos bajo','Silopack alto','Silopack bajo',
-           'Partos','Celos','Inseminadas','Entoradas','Mastitis','Secados','Personal','Observaciones','Recibido','ID'],
+           'Partos','Celos','Inseminadas','Entoradas','Mastitis','Secados','Personal','Observaciones','Recibido','Datos','ID'],
   Partos:    ['Fecha','Tambo','Vaca','Parto','Sexo','Caravana ternero','ID parte'],
   Servicios: ['Fecha','Tambo','Vaca','Evento','Toro','ID parte'],
   Mastitis:  ['Fecha','Tambo','Vaca','Cuartos','Antibiótico','Día','ID parte'],
@@ -72,7 +72,7 @@ function doPost(e) {
       n_(v['com.racion.alto']), n_(v['com.racion.bajo']), n_(v['com.silo.alto']), n_(v['com.silo.bajo']),
       n_(v['com.fardos.alto']), n_(v['com.fardos.bajo']), n_(v['com.silopack.alto']), n_(v['com.silopack.bajo']),
       (p.partos || []).length, lista(p.celos), lista(p.inseminadas), lista(p.entoradas),
-      (p.mastitis || []).length, (p.secado || []).length, (p.personal || []).join(', '), v.obs || '', new Date(), id]);
+      (p.mastitis || []).length, (p.secado || []).length, (p.personal || []).join(', '), v.obs || '', new Date(), JSON.stringify(p), id]);
 
     (p.partos || []).forEach(r => hoja_(ss, 'Partos').appendRow([fecha, t, r.vaca, r.tipo, r.sexo, r.ternero, id]));
     [['celos', 'Celo'], ['inseminadas', 'Inseminada'], ['entoradas', 'Entorada']].forEach(([k, ev]) =>
@@ -82,3 +82,17 @@ function doPost(e) {
     return ContentService.createTextOutput('ok');
   } finally { lock.releaseLock(); }
 }
+
+// La app pide los últimos partes del tambo, así todos los teléfonos ven los mismos
+function doGet(e) {
+  const out = x => ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);
+  if (!e || !e.parameter || e.parameter.clave !== CLAVE) return out({ error: 'clave' });
+  const h = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Partes');
+  if (!h || h.getLastRow() < 2) return out({ partes: [] });
+  const n = HOJAS.Partes.length, desde = Math.max(2, h.getLastRow() - 59);
+  const filas = h.getRange(desde, n - 1, h.getLastRow() - desde + 1, 2).getValues();
+  const partes = filas.map(f => { try { return JSON.parse(f[0]); } catch (err) { return null; } }).filter(Boolean)
+    .sort((a, b) => b.fecha < a.fecha ? -1 : b.fecha > a.fecha ? 1 : 0);
+  return out({ partes: partes });
+}
+
