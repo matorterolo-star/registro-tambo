@@ -60,6 +60,12 @@ textarea{min-height:70px;resize:vertical}
 .prow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 12px;background:var(--card)}
 .prow b{font:700 22px/1 var(--fc)}.prow span{flex:1;font-size:14px;color:var(--mut)}
 .prow button{border:0;background:transparent;color:var(--bad);font-size:18px;width:40px;height:40px;border-radius:8px;cursor:pointer}
+.tabs3{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.tabs3 button{border:0;border-left:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:58px;font:700 clamp(12px,3.5vw,15px)/1.15 var(--ff);letter-spacing:-.01em;cursor:pointer;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.tabs3 button:first-child{border-left:0}
+.tabs3 button[aria-selected=true]{background:var(--acc);color:#fff}
+.tabs3 small{font:600 12px/1 var(--ff);opacity:.85}.tabs3 small:empty{display:none}
+.rpanel{display:grid;gap:6px}.rpanel[hidden]{display:none}
 .insbox{display:grid;gap:6px}
 .mini{font-size:12px;color:var(--mut);margin-top:4px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -96,6 +102,8 @@ textarea{min-height:70px;resize:vertical}
 .fold>summary .t::after{content:"";position:absolute;left:0;bottom:0;width:56px;height:3px;border-radius:2px;background:var(--org)}
 .fold>summary .cnt{font:600 14px/1 var(--ff);text-transform:none;color:var(--acc);background:color-mix(in srgb,var(--org) 14%,transparent);border-radius:99px;padding:5px 10px}
 .fold>summary .cnt:empty{display:none}
+.fold[open]>summary .cnt{display:none}
+.fold>summary .cnt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
 details.card>summary{cursor:pointer;font:700 19px/1.1 var(--fc);text-transform:uppercase;min-height:30px;display:flex;align-items:center;list-style:none}
 details.card>summary::-webkit-details-marker{display:none}
 details.card>summary::after{content:"";flex:none;width:11px;height:11px;border-right:3px solid var(--mut);border-bottom:3px solid var(--mut);transform:rotate(45deg);margin:0 8px 5px auto;transition:transform .2s}
@@ -176,19 +184,28 @@ details[open].card>summary{margin-bottom:10px}
 
   <details class="card fold" id="f-repro">
     <summary><span class="t">Reproducción</span><span class="cnt" id="cnt-repro"></span></summary>
-    <div class="sub">Celos</div>
-    <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="celos" enterkeyhint="done"><button type="button" class="btn" data-addto="celos">Agregar</button></div>
-    <div class="pills" id="l-celos"></div>
-    <div class="sub">Inseminadas</div>
-    <div class="insbox">
-      <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="inseminadas" enterkeyhint="done"><button type="button" class="btn" data-addto="inseminadas">Agregar</button></div>
+    <div class="tabs3" role="tablist">
+      <button type="button" role="tab" data-rt="inseminadas">Inseminaciones<small id="rtc-inseminadas"></small></button>
+      <button type="button" role="tab" data-rt="entoradas">Entore<small id="rtc-entoradas"></small></button>
+      <button type="button" role="tab" data-rt="celos">Celos<small id="rtc-celos"></small></button>
+    </div>
+    <div class="rpanel" data-rp="inseminadas">
       <label class="mini">Toro / semen</label><div class="chips" id="ch-toro"></div>
       <label class="mini">Inseminador</label><div class="chips" id="ch-ins"></div>
+      <label class="mini">Vaca inseminada</label>
+      <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="inseminadas" enterkeyhint="done"><button type="button" class="btn" data-addto="inseminadas">Agregar</button></div>
+      <div class="pills" id="l-inseminadas"></div>
     </div>
-    <div class="pills" id="l-inseminadas"></div>
-    <div class="sub">Entoradas</div>
-    <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="entoradas" enterkeyhint="done"><button type="button" class="btn" data-addto="entoradas">Agregar</button></div>
-    <div class="pills" id="l-entoradas"></div>
+    <div class="rpanel" data-rp="entoradas" hidden>
+      <label class="mini">Vaca entorada</label>
+      <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="entoradas" enterkeyhint="done"><button type="button" class="btn" data-addto="entoradas">Agregar</button></div>
+      <div class="pills" id="l-entoradas"></div>
+    </div>
+    <div class="rpanel" data-rp="celos" hidden>
+      <label class="mini">Vaca en celo</label>
+      <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="celos" enterkeyhint="done"><button type="button" class="btn" data-addto="celos">Agregar</button></div>
+      <div class="pills" id="l-celos"></div>
+    </div>
   </details>
 
   <section class="card">
@@ -376,7 +393,12 @@ document.addEventListener('click',e=>{
 });
 
 /* ---------- Personal ---------- */
+const K_RT='parte-repro-tab';
+function paintTabs(){const t=LS.get(K_RT,'inseminadas');
+  $$('[data-rt]').forEach(b=>b.setAttribute('aria-selected',b.dataset.rt===t));$$('[data-rp]').forEach(d=>d.hidden=d.dataset.rp!==t)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rt]');if(!b)return;LS.set(K_RT,b.dataset.rt);paintTabs()});
 function cuentas(){
+  for(const k of ['inseminadas','entoradas','celos']){const e=$('#rtc-'+k);if(e)e.textContent=P[k].length?String(P[k].length):''}
   const np=new Set(P.partos.map(r=>r.vaca)).size,nr=P.celos.length+P.inseminadas.length+P.entoradas.length;
   $('#cnt-partos').textContent=np?np+(np>1?' partos':' parto'):'';
   $('#cnt-repro').textContent=[P.celos.length&&P.celos.length+(P.celos.length>1?' celos':' celo'),P.inseminadas.length&&P.inseminadas.length+' insem.',P.entoradas.length&&P.entoradas.length+' entor.'].filter(Boolean).join(' · ');
@@ -551,7 +573,7 @@ function wa(txt){window.open('https://wa.me/'+(cfg.wa||'')+'?text='+encodeURICom
 function net(){const on=navigator.onLine;const n=$('#net');n.textContent=on?'En línea':'Sin señal';n.classList.toggle('off',!on);if(on)subir()}
 addEventListener('online',net);addEventListener('offline',net);
 
-paintCfg();paintChips();paintAll();paintHist();net();
+paintCfg();paintChips();paintTabs();paintAll();paintHist();net();
 if(!cfg.tambo&&!cfg.wa)$('#cfgbox').open=true;
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
 }
