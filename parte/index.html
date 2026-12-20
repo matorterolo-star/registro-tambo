@@ -50,6 +50,12 @@ textarea{min-height:70px;resize:vertical}
 .btn{border:0;border-radius:12px;padding:12px 18px;font:600 16px/1 var(--ff);min-height:46px;cursor:pointer;background:var(--acc);color:#fff;white-space:nowrap}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn.sm{min-height:36px;padding:8px 12px;font-size:14px;border-radius:10px}
+.insbox{display:grid;gap:6px}
+.mini{font-size:12px;color:var(--mut);margin-top:4px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:8px 14px;font:600 15px/1 var(--ff);min-height:40px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.chips input{flex:1;min-height:40px;padding:6px 10px}
 .pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pill{display:inline-flex;align-items:center;gap:4px;background:var(--soft);border:1px solid var(--softd);border-radius:8px 8px 12px 12px;padding:3px 4px 3px 10px;font:700 20px/1 var(--fc)}
 .pill small{font:500 13px/1 var(--ff);color:var(--mut);margin-left:2px}
@@ -157,7 +163,11 @@ details[open].card>summary{margin-bottom:10px}
     <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="celos" enterkeyhint="done"><button type="button" class="btn" data-addto="celos">Agregar</button></div>
     <div class="pills" id="l-celos"></div>
     <div class="sub">Inseminadas</div>
-    <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="inseminadas" enterkeyhint="next"><input placeholder="Toro" data-toro style="flex:.8;font:600 16px/1 var(--ff)" enterkeyhint="done"><button type="button" class="btn" data-addto="inseminadas">Agregar</button></div>
+    <div class="insbox">
+      <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="inseminadas" enterkeyhint="done"><button type="button" class="btn" data-addto="inseminadas">Agregar</button></div>
+      <label class="mini">Toro / semen</label><div class="chips" id="ch-toro"></div>
+      <label class="mini">Inseminador</label><div class="chips" id="ch-ins"></div>
+    </div>
     <div class="pills" id="l-inseminadas"></div>
     <div class="sub">Entoradas</div>
     <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="entoradas" enterkeyhint="done"><button type="button" class="btn" data-addto="entoradas">Agregar</button></div>
@@ -196,6 +206,8 @@ details[open].card>summary{margin-bottom:10px}
     <label for="c-hoja">Dirección de la planilla</label><input id="c-hoja" placeholder="https://script.google.com/…">
     <label for="c-clave">Clave de la planilla</label><input id="c-clave">
     <label for="c-pers">Personal (separado por comas)</label><input id="c-pers">
+    <label for="c-toros">Toros / semen (separados por comas)</label><input id="c-toros" placeholder="Murdoch, Siemers…">
+    <label for="c-ins">Inseminadores (separados por comas)</label><input id="c-ins" placeholder="Lucas, Damián…">
     <p class="note">Esto normalmente viene cargado en el link que te pasan. Si no hay señal, los partes quedan guardados y se mandan a la planilla solos cuando vuelve.</p>
     <p class="note"><button type="button" class="btn ghost sm" id="c-save">Guardar ajustes</button></p>
   </details>
@@ -223,14 +235,14 @@ let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;
 let cfg=LS.get(K_CFG,{tambo:'',wa:'',hoja:'',clave:'',pers:'A. M., L. M., D. M., Otro'});
 if(location.hash.length>1){
   const p=new URLSearchParams(location.hash.slice(1));let ch=false;
-  for(const k of ['tambo','wa','hoja','clave','pers'])if(p.has(k)){cfg[k]=p.get(k);ch=true}
+  for(const k of ['tambo','wa','hoja','clave','pers','toros','ins'])if(p.has(k)){cfg[k]=p.get(k);ch=true}
   if(ch){LS.set(K_CFG,cfg);history.replaceState(null,'',location.pathname+location.search)}
 }
 function paintCfg(){
   $('#tname').textContent=cfg.tambo||'del tambo';
-  $('#c-tambo').value=cfg.tambo;$('#c-wa').value=cfg.wa;$('#c-hoja').value=cfg.hoja;$('#c-clave').value=cfg.clave;$('#c-pers').value=cfg.pers;
+  $('#c-tambo').value=cfg.tambo;$('#c-wa').value=cfg.wa;$('#c-hoja').value=cfg.hoja;$('#c-clave').value=cfg.clave;$('#c-pers').value=cfg.pers;$('#c-toros').value=cfg.toros||'';$('#c-ins').value=cfg.ins||'';
 }
-$('#c-save').onclick=()=>{cfg={tambo:$('#c-tambo').value.trim(),wa:$('#c-wa').value.replace(/\D/g,''),hoja:$('#c-hoja').value.trim(),clave:$('#c-clave').value.trim(),pers:$('#c-pers').value};LS.set(K_CFG,cfg);paintCfg();paintWho();toast('Ajustes guardados')};
+$('#c-save').onclick=()=>{cfg={tambo:$('#c-tambo').value.trim(),wa:$('#c-wa').value.replace(/\D/g,''),hoja:$('#c-hoja').value.trim(),clave:$('#c-clave').value.trim(),pers:$('#c-pers').value,toros:$('#c-toros').value,ins:$('#c-ins').value};LS.set(K_CFG,cfg);paintCfg();paintWho();paintChips();toast('Ajustes guardados')};
 
 /* ---------- Estado del parte ---------- */
 const blank=()=>({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:iso(new Date()),v:{},partos:[],mastitis:[],secado:[],celos:[],inseminadas:[],entoradas:[],personal:[]});
@@ -258,15 +270,26 @@ function totals(){
 
 /* ---------- Listas simples: celos, inseminadas, entoradas ---------- */
 function paintList(t){
-  const L=P[t];$('#l-'+t).innerHTML=L.length?L.map((x,i)=>`<span class="pill">${esc(x.vaca)}${x.toro?`<small>${esc(x.toro)}</small>`:''}<button type="button" aria-label="Quitar ${esc(x.vaca)}" data-rm="${t}" data-i="${i}">×</button></span>`).join(''):'';
+  const L=P[t];$('#l-'+t).innerHTML=L.length?L.map((x,i)=>`<span class="pill">${esc(x.vaca)}${x.toro||x.ins?`<small>${esc([x.toro,x.ins].filter(Boolean).join(' · '))}</small>`:''}<button type="button" aria-label="Quitar ${esc(x.vaca)}" data-rm="${t}" data-i="${i}">×</button></span>`).join(''):'';
 }
 function addTo(t){
   const inp=$(`[data-list="${t}"]`),vaca=inp.value.trim();if(!vaca){inp.focus();return}
-  const o={vaca};if(t==='inseminadas'){const tr=inp.parentNode.querySelector('[data-toro]');o.toro=tr.value.trim()}
+  const o={vaca};if(t==='inseminadas'){const sl=selIns();o.toro=sl.toro;o.ins=sl.ins}
   P[t].push(o);inp.value='';save();paintList(t);inp.focus();
 }
 $$('[data-addto]').forEach(b=>b.onclick=()=>addTo(b.dataset.addto));
-$$('[data-list],[data-toro]').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const t=i.dataset.list||'inseminadas';if(i.dataset.toro!==undefined||t!=='inseminadas')addTo(t);else i.parentNode.querySelector('[data-toro]').focus()}}));
+$$('[data-list]').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTo(i.dataset.list)}}));
+/* Toro e inseminador: se eligen de la lista de Ajustes y quedan marcados para la próxima vaca */
+const K_SEL='parte-ins-sel';
+const lst=x=>String(x||'').split(',').map(s=>s.trim()).filter(Boolean);
+function selIns(){const s=LS.get(K_SEL,{toro:'',ins:''});
+  if(!lst(cfg.toros).length){const i=$('#ch-toro input');if(i)s.toro=i.value.trim()}
+  if(!lst(cfg.ins).length){const i=$('#ch-ins input');if(i)s.ins=i.value.trim()}
+  LS.set(K_SEL,s);return s}
+function paintChips(){const s=LS.get(K_SEL,{toro:'',ins:''});
+  for(const [id,k,ph] of [['#ch-toro','toros','Toro'],['#ch-ins','ins','Inseminador']]){const L=lst(cfg[k]),f=k==='toros'?'toro':'ins';
+    $(id).innerHTML=L.length?L.map(n=>`<button type="button" data-chip="${f}" data-n="${esc(n)}" aria-pressed="${s[f]===n}">${esc(n)}</button>`).join(''):`<input placeholder="${ph}" value="${esc(s[f])}">`}}
+document.addEventListener('click',e=>{const c=e.target.closest('[data-chip]');if(!c)return;const s=LS.get(K_SEL,{toro:'',ins:''}),f=c.dataset.chip;s[f]=s[f]===c.dataset.n?'':c.dataset.n;LS.set(K_SEL,s);paintChips()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;P[b.dataset.rm].splice(+b.dataset.i,1);save();paintList(b.dataset.rm)});
 
 /* ---------- Registros con detalle: partos, mastitis, secado ---------- */
@@ -318,7 +341,7 @@ function resumen(p){
     L.push('*Tambo*',...ta);if(tv&&tl)L.push(`➜ ${fmt(tv)} vacas · ${fmt(tl)} L · ${fmt(tl/tv)} L/vaca`);L.push('')}
   if(p.partos.length){L.push('*Partos*');p.partos.forEach(r=>L.push(`Vaca ${r.vaca||'?'} · ${r.tipo}${r.sexo?' · '+r.sexo:''}${r.ternero?' · ternero '+r.ternero:''}`));L.push('')}
   const rp=[];if(p.celos.length)rp.push('Celos: '+p.celos.map(x=>x.vaca).join(', '));
-  if(p.inseminadas.length)rp.push('Inseminadas: '+p.inseminadas.map(x=>x.vaca+(x.toro?' ('+x.toro+')':'')).join(', '));
+  if(p.inseminadas.length)rp.push('Inseminadas: '+p.inseminadas.map(x=>x.vaca+(x.toro||x.ins?' ('+[x.toro,x.ins].filter(Boolean).join(', ')+')':'')).join(', '));
   if(p.entoradas.length)rp.push('Entoradas: '+p.entoradas.map(x=>x.vaca).join(', '));
   if(rp.length)L.push('*Reproducción*',...rp,'');
   if(p.mastitis.length){L.push('*Mastitis*');p.mastitis.forEach(r=>L.push(`Vaca ${r.vaca||'?'}${r.cuartos.length?' · '+r.cuartos.join(' '):''}${r.antib?' · '+r.antib:''} · día ${r.dia}`));L.push('')}
@@ -367,7 +390,7 @@ function imagen(p){
     const lista=(title,items)=>{items=items.filter(Boolean);if(!items.length)return;const lines=items.flatMap(t=>wrap(t,'500 32px '+F,W-2*PAD-40));
       card(title,96+lines.length*48,Y=>lines.forEach((l,i)=>T(l,PAD+14,Y+28+i*48,'500 32px '+F,INK)))};
     lista('Partos',p.partos.map(r=>`Vaca ${r.vaca||'?'} · ${r.tipo}${r.sexo?' · '+r.sexo:''}${r.ternero?' · ternero '+r.ternero:''}`));
-    lista('Reproducción',[p.celos.length&&'Celos: '+p.celos.map(a=>a.vaca).join(', '),p.inseminadas.length&&'Inseminadas: '+p.inseminadas.map(a=>a.vaca+(a.toro?' ('+a.toro+')':'')).join(', '),p.entoradas.length&&'Entoradas: '+p.entoradas.map(a=>a.vaca).join(', ')]);
+    lista('Reproducción',[p.celos.length&&'Celos: '+p.celos.map(a=>a.vaca).join(', '),p.inseminadas.length&&'Inseminadas: '+p.inseminadas.map(a=>a.vaca+(a.toro||a.ins?' ('+[a.toro,a.ins].filter(Boolean).join(', ')+')':'')).join(', '),p.entoradas.length&&'Entoradas: '+p.entoradas.map(a=>a.vaca).join(', ')]);
     lista('Mastitis',p.mastitis.map(r=>`Vaca ${r.vaca}${r.cuartos.length?' · '+r.cuartos.join(' '):''}${r.antib?' · '+r.antib:''} · día ${r.dia}`));
     lista('Secado',p.secado.map(r=>`Vaca ${r.vaca}${r.prod?' · '+r.prod:''}`));
     lista('Observaciones',[v('obs')]);
@@ -461,7 +484,7 @@ function wa(txt){window.open('https://wa.me/'+(cfg.wa||'')+'?text='+encodeURICom
 function net(){const on=navigator.onLine;const n=$('#net');n.textContent=on?'En línea':'Sin señal';n.classList.toggle('off',!on);if(on)subir()}
 addEventListener('online',net);addEventListener('offline',net);
 
-paintCfg();paintAll();paintHist();net();
+paintCfg();paintChips();paintAll();paintHist();net();
 if(!cfg.tambo&&!cfg.wa)$('#cfgbox').open=true;
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
 }

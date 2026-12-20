@@ -18,18 +18,21 @@ const HOJAS = {
            'Ración alto','Ración bajo','Silo maíz alto','Silo maíz bajo','Fardos alto','Fardos bajo','Silopack alto','Silopack bajo',
            'Partos','Celos','Inseminadas','Entoradas','Mastitis','Secados','Personal','Observaciones','Recibido','Datos','ID'],
   Partos:    ['Fecha','Tambo','Vaca','Parto','Sexo','Caravana ternero','ID parte'],
-  Servicios: ['Fecha','Tambo','Vaca','Evento','Toro','ID parte'],
+  Servicios: ['Fecha','Tambo','Vaca','Evento','Toro','ID parte','Inseminador'],
   Mastitis:  ['Fecha','Tambo','Vaca','Cuartos','Antibiótico','Día','ID parte'],
   Secados:   ['Fecha','Tambo','Vaca','Producto','ID parte']
 };
 
 function hoja_(ss, nombre) {
   let h = ss.getSheetByName(nombre);
+  if (h && h.getLastColumn() < HOJAS[nombre].length) {   // columnas nuevas de una versión posterior
+    h.getRange(1, 1, 1, HOJAS[nombre].length).setValues([HOJAS[nombre]]).setFontWeight('bold').setBackground('#3A3F45').setFontColor('#FFFFFF');
+  }
   if (!h) {
     h = ss.insertSheet(nombre);
     h.appendRow(HOJAS[nombre]);
     h.setFrozenRows(1);
-    h.getRange(1, 1, 1, HOJAS[nombre].length).setFontWeight('bold').setBackground('#12274A').setFontColor('#FFFFFF');
+    h.getRange(1, 1, 1, HOJAS[nombre].length).setFontWeight('bold').setBackground('#3A3F45').setFontColor('#FFFFFF');
   }
   return h;
 }
@@ -41,7 +44,7 @@ function f_(iso) { const p = String(iso).split('-'); return new Date(+p[0], +p[1
 function borrar_(ss, id) {
   Object.keys(HOJAS).forEach(n => {
     const h = ss.getSheetByName(n); if (!h || h.getLastRow() < 2) return;
-    const col = HOJAS[n].length, vals = h.getRange(2, col, h.getLastRow() - 1, 1).getValues();
+    const col = HOJAS[n].indexOf(n === 'Partes' ? 'ID' : 'ID parte') + 1, vals = h.getRange(2, col, h.getLastRow() - 1, 1).getValues();
     for (let i = vals.length - 1; i >= 0; i--) if (vals[i][0] === id) h.deleteRow(i + 2);
   });
 }
@@ -55,7 +58,7 @@ function doPost(e) {
     if (body.borrar) { borrar_(ss, body.borrar); return ContentService.createTextOutput('borrado'); }
     const p = body.parte, t = body.tambo || '', v = p.v || {}, id = p.id, fecha = f_(p.fecha);
     const partes = hoja_(ss, 'Partes');
-    const ids = partes.getRange(1, HOJAS.Partes.length, Math.max(partes.getLastRow(), 1), 1).getValues().flat();
+    const ids = partes.getRange(1, HOJAS.Partes.indexOf('ID') + 1, Math.max(partes.getLastRow(), 1), 1).getValues().flat();
     if (ids.indexOf(id) > -1) {
       // parte corregido: se borran sus filas viejas en todas las hojas y se vuelve a cargar
       if (!p.corregido) return ContentService.createTextOutput('ya estaba');
@@ -64,7 +67,7 @@ function doPost(e) {
 
     const tv = (n_(v['tam.alto.v']) || 0) + (n_(v['tam.bajo.v']) || 0);
     const tl = (n_(v['tam.alto.l']) || 0) + (n_(v['tam.bajo.l']) || 0);
-    const lista = a => (a || []).map(x => x.vaca + (x.toro ? ' (' + x.toro + ')' : '')).join(', ');
+    const lista = a => (a || []).map(x => x.vaca + (x.toro || x.ins ? ' (' + [x.toro, x.ins].filter(Boolean).join(', ') + ')' : '')).join(', ');
     partes.appendRow([fecha, t,
       n_(v['tam.alto.v']), n_(v['tam.alto.l']), n_(v['tam.bajo.v']), n_(v['tam.bajo.l']), tv || '', tl || '', tv && tl ? Math.round(tl / tv * 10) / 10 : '',
       n_(v['tam.trat.v']), n_(v['tam.trat.l']), n_(v['tam.cal.v']), n_(v['tam.cal.l']),
@@ -76,7 +79,7 @@ function doPost(e) {
 
     (p.partos || []).forEach(r => hoja_(ss, 'Partos').appendRow([fecha, t, r.vaca, r.tipo, r.sexo, r.ternero, id]));
     [['celos', 'Celo'], ['inseminadas', 'Inseminada'], ['entoradas', 'Entorada']].forEach(([k, ev]) =>
-      (p[k] || []).forEach(r => hoja_(ss, 'Servicios').appendRow([fecha, t, r.vaca, ev, r.toro || '', id])));
+      (p[k] || []).forEach(r => hoja_(ss, 'Servicios').appendRow([fecha, t, r.vaca, ev, r.toro || '', id, r.ins || ''])));
     (p.mastitis || []).forEach(r => hoja_(ss, 'Mastitis').appendRow([fecha, t, r.vaca, (r.cuartos || []).join(' '), r.antib, r.dia, id]));
     (p.secado || []).forEach(r => hoja_(ss, 'Secados').appendRow([fecha, t, r.vaca, r.prod, id]));
     return ContentService.createTextOutput('ok');
