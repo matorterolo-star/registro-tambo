@@ -50,6 +50,16 @@ textarea{min-height:70px;resize:vertical}
 .btn{border:0;border-radius:12px;padding:12px 18px;font:600 16px/1 var(--ff);min-height:46px;cursor:pointer;background:var(--acc);color:#fff;white-space:nowrap}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn.sm{min-height:36px;padding:8px 12px;font-size:14px;border-radius:10px}
+.pform{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:12px;display:grid;gap:12px}
+.pform label{font-size:13px;color:var(--mut);display:block;margin:0 0 5px}
+.pform .seg button{min-height:46px;font-size:16px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;width:100%}
+.pform .cria{display:grid;gap:10px}.pform .cria+.cria{border-top:1px dashed var(--line);padding-top:12px}
+.pform>.btn{width:100%;min-height:50px;font-size:17px}
+.plist{display:grid;gap:6px;margin-top:10px}
+.prow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 12px;background:var(--card)}
+.prow b{font:700 22px/1 var(--fc)}.prow span{flex:1;font-size:14px;color:var(--mut)}
+.prow button{border:0;background:transparent;color:var(--bad);font-size:18px;width:40px;height:40px;border-radius:8px;cursor:pointer}
 .insbox{display:grid;gap:6px}
 .mini{font-size:12px;color:var(--mut);margin-top:4px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -153,8 +163,9 @@ details[open].card>summary{margin-bottom:10px}
   </section>
 
   <section class="card">
-    <h2>Partos <button type="button" class="btn ghost sm" data-addrec="partos">+ Parto</button></h2>
-    <div class="recs" id="r-partos"></div>
+    <h2>Partos</h2>
+    <div class="pform" id="pform"></div>
+    <div class="plist" id="r-partos"></div>
   </section>
 
   <section class="card">
@@ -254,7 +265,8 @@ const save=()=>{LS.set(K_DRAFT,P)};
 function paintAll(){
   $('#fecha').value=P.fecha;paintDQ();
   $$('[data-k]').forEach(i=>{i.value=P.v[i.dataset.k]??''});
-  for(const t of ['partos','mastitis','secado'])paintRecs(t);
+  for(const t of ['mastitis','secado'])paintRecs(t);
+  paintPartos();
   for(const t of ['celos','inseminadas','entoradas'])paintList(t);
   paintWho();totals();
   const ed=!!P.corregido;$('#editbar').hidden=!ed;if(ed)$('#edittxt').textContent='Corrigiendo el parte del '+dmy(P.fecha);
@@ -307,6 +319,44 @@ function recHTML(t,r,i){
     <div><label>Día de tratamiento</label>${segH(t,i,'dia',['1','2','3','4','5'],r.dia,'q')}</div></div>`;
   return head+`<div><label>Producto de secado</label><input value="${esc(r.prod)}" data-rec="${t}" data-i="${i}" data-f="prod"></div>`;
 }
+/* ---------- Partos: formulario que se agrega a la lista y queda pronto para otra vaca ---------- */
+const K_PF='parte-parto-form';
+let PF=LS.get(K_PF,null)||{vaca:'',tipo:'',crias:[{s:'',c:''}]};
+const nCrias=t=>t==='Aborto'?0:t==='Mellizos'?2:1;
+function pfSeg(f,opts,val,cls,i){return `<div class="${cls}">${opts.map(o=>`<button type="button" data-pf="${f}" ${i!=null?`data-ci="${i}"`:''} data-o="${o}" aria-pressed="${val===o}">${o}</button>`).join('')}</div>`}
+function paintPF(){
+  const n=nCrias(PF.tipo);while(PF.crias.length<Math.max(n,1))PF.crias.push({s:'',c:''});
+  let h=`<div><label for="pf-vaca">Vaca que parió</label><input id="pf-vaca" class="nm" inputmode="numeric" value="${esc(PF.vaca)}" placeholder="Nº de vaca"></div>
+  <div><label>¿Cómo fue el parto?</label><div class="seg">${pfSeg('tipo',['Normal','Ayudado','Mellizos','Aborto'],PF.tipo,'g2')}</div></div>`;
+  for(let i=0;i<n;i++){const c=PF.crias[i];
+    h+=`<div class="cria"><div><label>¿Qué nació?${n>1?` · ${i+1}ª cría`:''}</label><div class="seg">${pfSeg('s',['Ternera','Ternero','Muerto'],c.s,'g3',i)}</div></div>
+    ${c.s&&c.s!=='Muerto'?`<div><label for="pf-c${i}">Caravana ${c.s==='Ternera'?'de la ternera':'del ternero'}</label><input id="pf-c${i}" data-cc="${i}" inputmode="numeric" value="${esc(c.c)}"></div>`:''}</div>`}
+  h+=`<button type="button" class="btn" id="pf-add">Agregar parto</button>`;
+  $('#pform').innerHTML=h;
+}
+function pfVacio(){return !PF.vaca.trim()&&!PF.tipo}
+function pfAgregar(){
+  if(!PF.vaca.trim()){toast('Falta el número de la vaca');$('#pf-vaca').focus();return false}
+  const tipo=PF.tipo||'Normal',n=nCrias(tipo);
+  if(!n)P.partos.push({vaca:PF.vaca.trim(),tipo,sexo:'',ternero:''});
+  else for(let i=0;i<n;i++){const c=PF.crias[i]||{};P.partos.push({vaca:PF.vaca.trim(),tipo,sexo:c.s||'',ternero:c.s&&c.s!=='Muerto'?String(c.c||'').trim():''})}
+  PF={vaca:'',tipo:'',crias:[{s:'',c:''}]};LS.set(K_PF,PF);save();paintPF();paintPartos();return true;
+}
+function paintPartos(){
+  $('#r-partos').innerHTML=P.partos.map((r,i)=>`<div class="prow"><b>${esc(r.vaca)}</b><span>${esc([r.tipo,[r.sexo,r.ternero].filter(Boolean).join(' ')].filter(Boolean).join(' · '))}</span><button type="button" aria-label="Quitar parto de ${esc(r.vaca)}" data-pdel="${i}">✕</button></div>`).join('');
+}
+$('#pform').addEventListener('input',e=>{const t=e.target;if(t.id==='pf-vaca')PF.vaca=t.value;else if(t.dataset.cc!=null)PF.crias[+t.dataset.cc].c=t.value;LS.set(K_PF,PF)});
+$('#pform').addEventListener('click',e=>{
+  if(e.target.closest('#pf-add')){pfAgregar()&&toast('Parto agregado');return}
+  const b=e.target.closest('[data-pf]');if(!b)return;
+  if(b.dataset.pf==='tipo')PF.tipo=PF.tipo===b.dataset.o?'':b.dataset.o;
+  else{const c=PF.crias[+b.dataset.ci];c.s=c.s===b.dataset.o?'':b.dataset.o}
+  LS.set(K_PF,PF);paintPF();
+  if(b.dataset.ci!=null){const c=$('#pf-c'+b.dataset.ci);if(c)c.focus()}
+});
+$('#r-partos').addEventListener('click',e=>{const b=e.target.closest('[data-pdel]');if(!b)return;P.partos.splice(+b.dataset.pdel,1);save();paintPartos()});
+paintPF();
+
 function paintRecs(t){$('#r-'+t).innerHTML=P[t].length?P[t].map((r,i)=>`<div class="rec">${recHTML(t,r,i)}</div>`).join(''):`<p class="empty">Ninguno hoy</p>`}
 $$('[data-addrec]').forEach(b=>b.onclick=()=>{const t=b.dataset.addrec;P[t].push(DEF[t]());save();paintRecs(t);const ins=$$(`#r-${t} [data-f=vaca]`);ins[ins.length-1].focus()});
 document.addEventListener('input',e=>{const d=e.target.dataset;if(d&&d.rec){P[d.rec][+d.i][d.f]=e.target.value;save()}});
@@ -341,7 +391,7 @@ function resumen(p){
   const ta=[['Alto','alto'],['Bajo','bajo'],['Tratam.','trat'],['Calostro','cal']].map(([n,k])=>{const a=v(`tam.${k}.v`),b=v(`tam.${k}.l`);return a||b?`${n}: ${a||'–'} vacas · ${b||'–'} L`:''}).filter(Boolean);
   if(ta.length){const tv=num(v('tam.alto.v'))+num(v('tam.bajo.v')),tl=num(v('tam.alto.l'))+num(v('tam.bajo.l'));
     L.push('*Tambo*',...ta);if(tv&&tl)L.push(`➜ ${fmt(tv)} vacas · ${fmt(tl)} L · ${fmt(tl/tv)} L/vaca`);L.push('')}
-  if(p.partos.length){L.push('*Partos*');p.partos.forEach(r=>L.push(`Vaca ${r.vaca||'?'} · ${r.tipo}${r.sexo?' · '+r.sexo:''}${r.ternero?' · ternero '+r.ternero:''}`));L.push('')}
+  if(p.partos.length){L.push('*Partos*');p.partos.forEach(r=>L.push(`Vaca ${r.vaca||'?'} · ${r.tipo}${r.sexo||r.ternero?' · '+[r.sexo,r.ternero].filter(Boolean).join(' '):''}`));L.push('')}
   const rp=[];if(p.celos.length)rp.push('Celos: '+p.celos.map(x=>x.vaca).join(', '));
   if(p.inseminadas.length)rp.push('Inseminadas: '+p.inseminadas.map(x=>x.vaca+(x.toro||x.ins?' ('+[x.toro,x.ins].filter(Boolean).join(', ')+')':'')).join(', '));
   if(p.entoradas.length)rp.push('Entoradas: '+p.entoradas.map(x=>x.vaca).join(', '));
@@ -391,7 +441,7 @@ function imagen(p){
     // listas de vacas
     const lista=(title,items)=>{items=items.filter(Boolean);if(!items.length)return;const lines=items.flatMap(t=>wrap(t,'500 32px '+F,W-2*PAD-40));
       card(title,96+lines.length*48,Y=>lines.forEach((l,i)=>T(l,PAD+14,Y+28+i*48,'500 32px '+F,INK)))};
-    lista('Partos',p.partos.map(r=>`Vaca ${r.vaca||'?'} · ${r.tipo}${r.sexo?' · '+r.sexo:''}${r.ternero?' · ternero '+r.ternero:''}`));
+    lista('Partos',p.partos.map(r=>`Vaca ${r.vaca||'?'} · ${r.tipo}${r.sexo||r.ternero?' · '+[r.sexo,r.ternero].filter(Boolean).join(' '):''}`));
     lista('Reproducción',[p.celos.length&&'Celos: '+p.celos.map(a=>a.vaca).join(', '),p.inseminadas.length&&'Inseminadas: '+p.inseminadas.map(a=>a.vaca+(a.toro||a.ins?' ('+[a.toro,a.ins].filter(Boolean).join(', ')+')':'')).join(', '),p.entoradas.length&&'Entoradas: '+p.entoradas.map(a=>a.vaca).join(', ')]);
     lista('Mastitis',p.mastitis.map(r=>`Vaca ${r.vaca}${r.cuartos.length?' · '+r.cuartos.join(' '):''}${r.antib?' · '+r.antib:''} · día ${r.dia}`));
     lista('Secado',p.secado.map(r=>`Vaca ${r.vaca}${r.prod?' · '+r.prod:''}`));
@@ -435,6 +485,7 @@ async function subir(){
   await bajar();
 }
 $('#enviar').onclick=()=>{
+  if(!pfVacio()){if(!confirm('Hay un parto cargado sin agregar (vaca '+(PF.vaca||'?')+'). ¿Agregarlo al parte?'))return;if(!pfAgregar())return}
   const c=clean(P);if(vacio(c)){toast('El parte está vacío');return}
   const h=LS.get(K_HIST,[]),ix=h.findIndex(x=>x.data.id===c.id),it={data:c,enviado:new Date().toISOString(),subido:null};
   if(ix>-1)h[ix]=it;else h.unshift(it);LS.set(K_HIST,h.slice(0,60));
@@ -461,7 +512,7 @@ async function bajar(){
 function paintHist(){
   const h=LIST=lista();
   $('#hist').innerHTML=h.length?h.slice(0,30).map((it,i)=>{const p=it.data,tv=num(p.v['tam.alto.v'])+num(p.v['tam.bajo.v']),tl=num(p.v['tam.alto.l'])+num(p.v['tam.bajo.l']);
-    return `<li><div class="d">${dmy(p.fecha)}<small>${tv?fmt(tv)+' vacas · ':''}${tl?fmt(tl)+' L':''}${p.partos.length?' · '+p.partos.length+' parto'+(p.partos.length>1?'s':''):''}</small></div>
+    return `<li><div class="d">${dmy(p.fecha)}<small>${tv?fmt(tv)+' vacas · ':''}${tl?fmt(tl)+' L':''}${p.partos.length?(n=>' · '+n+' parto'+(n>1?'s':''))(new Set(p.partos.map(r=>r.vaca)).size):''}</small></div>
     ${cfg.hoja?`<span class="st ${it.subido?'ok':'pend'}">${it.subido?'En planilla':'Pendiente'}</span>`:''}
     <span class="b"><button type="button" class="btn ghost sm" data-ed="${i}">Corregir</button><button type="button" class="btn ghost sm" data-re="${i}">Reenviar</button><button type="button" class="btn ghost sm del" aria-label="Borrar parte del ${dmy(p.fecha)}" data-bo="${i}">Borrar</button></span></li>`}).join(''):'<li><span class="empty">Todavía no hay partes enviados.</span></li>';
 }
