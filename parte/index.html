@@ -250,6 +250,7 @@ details.card>summary,.fold>summary{text-transform:none!important;font:700 20px/1
   </details>
 
 </main>
+<datalist id="dl-antib"></datalist>
 
 <div class="sheet" id="menu" hidden>
   <div class="sheethd"><b>Menú</b><button type="button" class="btn ghost sm" id="menuclose">Volver al parte</button></div>
@@ -268,7 +269,8 @@ details.card>summary,.fold>summary{text-transform:none!important;font:700 20px/1
     <label for="c-pers">Personal (separado por comas)</label><input id="c-pers">
     <label for="c-toros">Toros / semen (separados por comas)</label><input id="c-toros" placeholder="Murdoch, Siemers…">
     <label for="c-ins">Inseminadores (separados por comas)</label><input id="c-ins" placeholder="Lucas, Damián…">
-    <p class="note">Personal, toros e inseminadores se comparten con todos los teléfonos del tambo. El resto normalmente viene cargado en el link que te pasan. Si no hay señal, los partes quedan guardados y se mandan a la planilla solos cuando vuelve.</p>
+    <label for="c-antib">Antibióticos (separados por comas)</label><textarea id="c-antib" rows="3" placeholder="Mamyzin, Cobactan, Ubrolexin…"></textarea>
+    <p class="note">Personal, toros, inseminadores y antibióticos se comparten con todos los teléfonos del tambo. El resto normalmente viene cargado en el link que te pasan. Si no hay señal, los partes quedan guardados y se mandan a la planilla solos cuando vuelve.</p>
     <p class="note"><button type="button" class="btn ghost sm" id="c-save">Guardar ajustes</button></p>
   </details>
   </div>
@@ -296,14 +298,15 @@ let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;
 let cfg=LS.get(K_CFG,{tambo:'',wa:'',hoja:'',clave:'',pers:'A. M., L. M., D. M., Otro'});
 if(location.hash.length>1){
   const p=new URLSearchParams(location.hash.slice(1));let ch=false;
-  for(const k of ['tambo','wa','hoja','clave','pers','toros','ins'])if(p.has(k)){cfg[k]=p.get(k);ch=true}
+  for(const k of ['tambo','wa','hoja','clave','pers','toros','ins','antib'])if(p.has(k)){cfg[k]=p.get(k);ch=true}
   if(ch){LS.set(K_CFG,cfg);history.replaceState(null,'',location.pathname+location.search)}
 }
+function paintDL(){const d=$('#dl-antib');if(d)d.innerHTML=String(cfg.antib||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(x)}">`).join('')}
 function paintCfg(){
   $('#tname').textContent=cfg.tambo||'del tambo';
-  $('#c-tambo').value=cfg.tambo;$('#c-wa').value=cfg.wa;$('#c-hoja').value=cfg.hoja;$('#c-clave').value=cfg.clave;$('#c-pers').value=cfg.pers;$('#c-toros').value=cfg.toros||'';$('#c-ins').value=cfg.ins||'';
+  $('#c-tambo').value=cfg.tambo;$('#c-wa').value=cfg.wa;$('#c-hoja').value=cfg.hoja;$('#c-clave').value=cfg.clave;$('#c-pers').value=cfg.pers;$('#c-toros').value=cfg.toros||'';$('#c-ins').value=cfg.ins||'';$('#c-antib').value=cfg.antib||'';paintDL();
 }
-$('#c-save').onclick=()=>{cfg={tambo:$('#c-tambo').value.trim(),wa:$('#c-wa').value.replace(/\D/g,''),hoja:$('#c-hoja').value.trim(),clave:$('#c-clave').value.trim(),pers:$('#c-pers').value,toros:$('#c-toros').value,ins:$('#c-ins').value};LS.set(K_CFG,cfg);paintCfg();paintWho();paintChips();
+$('#c-save').onclick=()=>{cfg={tambo:$('#c-tambo').value.trim(),wa:$('#c-wa').value.replace(/\D/g,''),hoja:$('#c-hoja').value.trim(),clave:$('#c-clave').value.trim(),pers:$('#c-pers').value,toros:$('#c-toros').value,ins:$('#c-ins').value,antib:$('#c-antib').value};LS.set(K_CFG,cfg);paintCfg();paintWho();paintChips();
   if(cfg.hoja){LS.set(K_AJP,1);subir();toast('Ajustes guardados para todos los teléfonos')}else toast('Ajustes guardados')};
 const K_AJP='parte-ajustes-pend';
 
@@ -366,7 +369,7 @@ function recHTML(t,r,i){
     <div class="r2"><div><label>Sexo del ternero</label>${segH(t,i,'sexo',['Hembra','Macho'],r.sexo)}</div>
     <div><label>Caravana del ternero</label><input inputmode="numeric" value="${esc(r.ternero)}" data-rec="${t}" data-i="${i}" data-f="ternero"></div></div>`;
   if(t==='mastitis')return head+`<div><label>Cuartos</label>${segH(t,i,'cuartos',['DD','DI','TD','TI'],r.cuartos,'q')}</div>
-    <div class="r2"><div><label>Antibiótico</label><input value="${esc(r.antib)}" data-rec="${t}" data-i="${i}" data-f="antib"></div>
+    <div class="r2"><div><label>Antibiótico</label><input list="dl-antib" autocomplete="off" value="${esc(r.antib)}" data-rec="${t}" data-i="${i}" data-f="antib" placeholder="Escribí y elegí"></div>
     <div><label>Día de tratamiento</label>${segH(t,i,'dia',['1','2','3','4','5'],r.dia,'q')}</div></div>`;
   return head+`<div><label>Producto de secado</label><input value="${esc(r.prod)}" data-rec="${t}" data-i="${i}" data-f="prod"></div>`;
 }
@@ -541,7 +544,7 @@ function clean(p){const c=JSON.parse(JSON.stringify(p));c.partos=c.partos.filter
 function vacio(p){return !Object.values(p.v).some(x=>String(x).trim())&&!['partos','mastitis','secado','celos','inseminadas','entoradas'].some(k=>p[k].length)}
 async function subir(){
   if(!cfg.hoja||!navigator.onLine)return;
-  if(LS.get(K_AJP,0)){try{await fetch(cfg.hoja,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({clave:cfg.clave,ajustes:{pers:cfg.pers,toros:cfg.toros||'',ins:cfg.ins||''}})});LS.set(K_AJP,0)}catch(e){}}
+  if(LS.get(K_AJP,0)){try{await fetch(cfg.hoja,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({clave:cfg.clave,ajustes:{pers:cfg.pers,toros:cfg.toros||'',ins:cfg.ins||'',antib:cfg.antib||''}})});LS.set(K_AJP,0)}catch(e){}}
   const h=LS.get(K_HIST,[]);let ch=false;
   for(const it of h.filter(x=>!x.subido)){
     try{
@@ -580,7 +583,7 @@ function lista(){
 }
 async function bajar(){
   if(!cfg.hoja||!navigator.onLine)return;
-  try{const r=await fetch(cfg.hoja+'?clave='+encodeURIComponent(cfg.clave||''));const j=await r.json();if(j&&j.ajustes&&!LS.get(K_AJP,0)){let ch=false;for(const k of ['pers','toros','ins'])if(j.ajustes[k]&&j.ajustes[k]!==cfg[k]){cfg[k]=j.ajustes[k];ch=true}if(ch){LS.set(K_CFG,cfg);paintCfg();paintWho();paintChips()}}
+  try{const r=await fetch(cfg.hoja+'?clave='+encodeURIComponent(cfg.clave||''));const j=await r.json();if(j&&j.ajustes&&!LS.get(K_AJP,0)){let ch=false;for(const k of ['pers','toros','ins','antib'])if(j.ajustes[k]&&j.ajustes[k]!==cfg[k]){cfg[k]=j.ajustes[k];ch=true}if(ch){LS.set(K_CFG,cfg);paintCfg();paintWho();paintChips()}}
     if(j&&Array.isArray(j.partes)){LS.set(K_REM,j.partes);LS.set(K_REM+'-t',new Date().toISOString());paintHist()}}catch(e){}
 }
 function paintHist(){

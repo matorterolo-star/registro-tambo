@@ -50,7 +50,7 @@ function borrar_(ss, id) {
 }
 
 // Ajustes compartidos por todos los teléfonos (también se pueden escribir a mano en la hoja "Ajustes")
-const AJ = [['pers', 'Personal'], ['toros', 'Toros / semen'], ['ins', 'Inseminadores']];
+const AJ = [['pers', 'Personal'], ['toros', 'Toros / semen'], ['ins', 'Inseminadores'], ['antib', 'Antibióticos'], ['sec', 'Productos de secado']];
 function hojaAj_(ss) {
   let h = ss.getSheetByName('Ajustes');
   if (!h) {
@@ -59,16 +59,19 @@ function hojaAj_(ss) {
     h.getRange(2, 1, AJ.length, 1).setValues(AJ.map(a => [a[1]])).setFontWeight('bold');
     h.setColumnWidth(1, 160); h.setColumnWidth(2, 520); h.setFrozenRows(1);
   }
+  // ajustes nuevos de una versión posterior: se agregan abajo
+  const hay = h.getRange(1, 1, Math.max(h.getLastRow(), 1), 1).getValues().flat();
+  AJ.forEach(([k, nombre]) => { if (hay.indexOf(nombre) < 0) { h.appendRow([nombre, '']); h.getRange(h.getLastRow(), 1).setFontWeight('bold'); } });
   return h;
 }
 function leerAj_(ss) {
   const h = ss.getSheetByName('Ajustes'); if (!h) return null;
-  const vals = h.getRange(2, 1, AJ.length, 2).getValues(), out = {};
+  const vals = h.getRange(2, 1, Math.max(h.getLastRow() - 1, 1), 2).getValues(), out = {};
   AJ.forEach(([k, nombre]) => { const f = vals.find(r => r[0] === nombre); if (f) out[k] = String(f[1] || ''); });
   return out;
 }
 function escribirAj_(ss, aj) {
-  const h = hojaAj_(ss), vals = h.getRange(2, 1, AJ.length, 1).getValues().flat();
+  const h = hojaAj_(ss), vals = h.getRange(2, 1, Math.max(h.getLastRow() - 1, 1), 1).getValues().flat();
   AJ.forEach(([k, nombre]) => { const i = vals.indexOf(nombre); if (i > -1 && aj[k] !== undefined) h.getRange(i + 2, 2).setValue(aj[k]); });
 }
 
