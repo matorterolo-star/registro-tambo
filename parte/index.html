@@ -66,6 +66,11 @@ textarea{min-height:70px;resize:vertical}
 .tabs3 button[aria-selected=true]{background:var(--acc);color:#fff}
 .tabs3 small{font:600 12px/1 var(--ff);opacity:.85}.tabs3 small:empty{display:none}
 .rpanel{display:grid;gap:6px}.rpanel[hidden]{display:none}
+.sug{border:2px solid var(--org);border-radius:12px;padding:10px 12px;margin-bottom:12px;background:color-mix(in srgb,var(--org) 7%,var(--card))}
+.sug .sh{font-weight:700;font-size:15px;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.sug .sh span{flex:1}
+.srow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.srow b{font:700 22px/1 var(--fc);min-width:52px}.srow span{flex:1;font-size:14px;color:var(--mut);line-height:1.3}.srow strong{display:block;color:var(--acc);font-size:15px}
 .insbox{display:grid;gap:6px}
 .mini{font-size:12px;color:var(--mut);margin-top:4px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -229,6 +234,7 @@ details.card>summary,.fold>summary{text-transform:none!important;font:700 20px/1
 
   <details class="card fold" id="f-mastitis">
     <summary><span class="t">Mastitis</span><span class="cnt" id="cnt-mastitis"></span><span class="okc" aria-hidden="true">✓</span></summary>
+    <div id="sug-mast"></div>
     <p class="addrow"><button type="button" class="btn ghost sm" data-addrec="mastitis">+ Vaca con mastitis</button></p>
     <div class="recs" id="r-mastitis"></div>
   </details>
@@ -299,7 +305,7 @@ let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;
 let cfg=LS.get(K_CFG,{tambo:'',wa:'',hoja:'',clave:'',pers:'A. M., L. M., D. M., Otro'});
 if(location.hash.length>1){
   const p=new URLSearchParams(location.hash.slice(1));let ch=false;
-  for(const k of ['tambo','wa','hoja','clave','pers','toros','ins','antib','sec'])if(p.has(k)){cfg[k]=p.get(k);ch=true}
+  for(const k of ['tambo','wa','hoja','clave','pers','toros','ins','antib','sec','dtrat'])if(p.has(k)){cfg[k]=p.get(k);ch=true}
   if(ch){LS.set(K_CFG,cfg);history.replaceState(null,'',location.pathname+location.search)}
 }
 function paintDL(){for(const k of ['antib','sec']){const d=$('#dl-'+k);if(d)d.innerHTML=String(cfg[k]||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(x)}">`).join('')}}
@@ -328,8 +334,8 @@ function paintAll(){
   $('#enviar').textContent=ed?'Enviar corrección':'Enviar parte';
 }
 function paintDQ(){const h=iso(new Date()),a=iso(new Date(Date.now()-864e5));$$('.datebar [data-d]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.d==='0'?h:a)===P.fecha))}
-$('#fecha').onchange=e=>{P.fecha=e.target.value;paintDQ();save()};
-$$('.datebar [data-d]').forEach(b=>b.onclick=()=>{P.fecha=iso(new Date(Date.now()-b.dataset.d*864e5));$('#fecha').value=P.fecha;paintDQ();save()});
+$('#fecha').onchange=e=>{P.fecha=e.target.value;paintDQ();save();paintSug()};
+$$('.datebar [data-d]').forEach(b=>b.onclick=()=>{P.fecha=iso(new Date(Date.now()-b.dataset.d*864e5));$('#fecha').value=P.fecha;paintDQ();save();paintSug()});
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k){P.v[k]=e.target.value;save();if(k.startsWith('tam.'))totals()}});
 
 function totals(){
@@ -412,7 +418,27 @@ $('#pform').addEventListener('click',e=>{
 $('#r-partos').addEventListener('click',e=>{const b=e.target.closest('[data-pdel]');if(!b)return;P.partos.splice(+b.dataset.pdel,1);save();paintPartos()});
 paintPF();
 
-function paintRecs(t){$('#r-'+t).innerHTML=P[t].length?P[t].map((r,i)=>`<div class="rec">${recHTML(t,r,i)}</div>`).join(''):`<p class="empty">Ninguno hoy</p>`}
+/* ---------- Mastitis: vacas que siguen en tratamiento (del parte anterior) ---------- */
+const TRAT=()=>Math.max(1,parseInt(cfg.dtrat)||4);
+function enTrat(){
+  const hoy=P.fecha,map=new Map();
+  for(const it of lista()){const p=it.data;if(p.id===P.id||!p.fecha||p.fecha>=hoy)continue;
+    const dd=Math.round((new Date(hoy+'T12:00')-new Date(p.fecha+'T12:00'))/864e5);if(dd<1||dd>TRAT())continue;
+    for(const r of p.mastitis||[]){const vac=String(r.vaca||'').trim();if(!vac)continue;const prev=map.get(vac);
+      if(!prev||p.fecha>prev.fecha)map.set(vac,{vaca:vac,cuartos:r.cuartos||[],antib:r.antib||'',dia:(parseInt(r.dia)||1)+dd,fecha:p.fecha})}}
+  const ya=new Set(P.mastitis.map(r=>String(r.vaca||'').trim()));
+  return [...map.values()].filter(x=>x.dia<=TRAT()&&!ya.has(x.vaca)).sort((a,b)=>a.vaca.localeCompare(b.vaca,undefined,{numeric:true}));
+}
+let SUG=[];
+function paintSug(){const e=$('#sug-mast');if(!e)return;SUG=enTrat();
+  e.innerHTML=SUG.length?`<div class="sug"><div class="sh"><span>Siguen en tratamiento</span>${SUG.length>1?'<button type="button" class="btn sm" data-sugall>Cargar todas</button>':''}</div>`+
+    SUG.map((x,i)=>`<div class="srow"><b>${esc(x.vaca)}</b><span><strong>Día ${x.dia} de ${TRAT()}</strong>${esc([x.cuartos.join(' '),x.antib].filter(Boolean).join(' · '))}</span><button type="button" class="btn ghost sm" data-sug="${i}">Cargar</button></div>`).join('')+'</div>':'';
+}
+function cargarSug(list){for(const x of list)P.mastitis.push({vaca:x.vaca,cuartos:[...x.cuartos],antib:x.antib,dia:String(x.dia)});save();paintRecs('mastitis')}
+$('#sug-mast').addEventListener('click',e=>{const a=e.target.closest('[data-sugall]');if(a){cargarSug(SUG);toast('Cargadas las vacas en tratamiento');return}
+  const b=e.target.closest('[data-sug]');if(b)cargarSug([SUG[+b.dataset.sug]])});
+
+function paintRecs(t){$('#r-'+t).innerHTML=P[t].length?P[t].map((r,i)=>`<div class="rec">${recHTML(t,r,i)}</div>`).join(''):`<p class="empty">Ninguno hoy</p>`;if(t==='mastitis')paintSug()}
 $$('[data-addrec]').forEach(b=>b.onclick=()=>{const t=b.dataset.addrec;P[t].push(DEF[t]());save();paintRecs(t);const ins=$$(`#r-${t} [data-f=vaca]`);ins[ins.length-1].focus()});
 document.addEventListener('input',e=>{const d=e.target.dataset;if(d&&d.rec){P[d.rec][+d.i][d.f]=e.target.value;save()}});
 document.addEventListener('click',e=>{
@@ -439,7 +465,8 @@ function cuentas(){
   const tv=num(v('tam.alto.v'))+num(v('tam.bajo.v')),tl=num(v('tam.alto.l'))+num(v('tam.bajo.l'));
   setFold('tambo',tv||tl?[tv&&fmt(tv)+' vacas',tl&&fmt(tl)+' L'].filter(Boolean).join(' · '):'',v('tam.alto.v')&&v('tam.alto.l'));
   const nm=P.mastitis.filter(r=>r.vaca).length,ns=P.secado.filter(r=>r.vaca).length;
-  setFold('mastitis',nm?nm+(nm>1?' vacas':' vaca'):'',nm);
+  const nt=enTrat().length;
+  setFold('mastitis',[nm&&nm+(nm>1?' vacas':' vaca'),nt&&nt+' siguen en trat.'].filter(Boolean).join(' · '),nm&&!nt);
   setFold('secado',ns?ns+(ns>1?' vacas':' vaca'):'',ns);
   setFold('obs',v('obs')?'Con nota':'',v('obs'));
   for(const k of ['inseminadas','entoradas','celos']){const e=$('#rtc-'+k);if(e)e.textContent=P[k].length?String(P[k].length):''}
@@ -588,7 +615,7 @@ async function bajar(){
     if(j&&Array.isArray(j.partes)){LS.set(K_REM,j.partes);LS.set(K_REM+'-t',new Date().toISOString());paintHist()}}catch(e){}
 }
 function paintHist(){
-  const h=LIST=lista();
+  const h=LIST=lista();paintSug();cuentas();
   $('#hist').innerHTML=h.length?h.slice(0,30).map((it,i)=>{const p=it.data,tv=num(p.v['tam.alto.v'])+num(p.v['tam.bajo.v']),tl=num(p.v['tam.alto.l'])+num(p.v['tam.bajo.l']);
     return `<li><div class="d">${dmy(p.fecha)}<small>${tv?fmt(tv)+' vacas · ':''}${tl?fmt(tl)+' L':''}${p.partos.length?(n=>' · '+n+' parto'+(n>1?'s':''))(new Set(p.partos.map(r=>r.vaca)).size):''}</small></div>
     ${cfg.hoja?`<span class="st ${it.subido?'ok':'pend'}">${it.subido?'En planilla':'Pendiente'}</span>`:''}
