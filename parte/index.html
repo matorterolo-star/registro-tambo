@@ -73,6 +73,16 @@ textarea{min-height:70px;resize:vertical}
 .srow b{font:700 22px/1 var(--fc);min-width:52px}.srow span{flex:1;font-size:14px;color:var(--mut);line-height:1.3}.srow strong{display:block;color:var(--acc);font-size:15px}
 .step{display:flex;gap:6px}.step input{min-width:0;flex:1;padding:4px}
 .step button{flex:none;width:46px;min-height:46px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:700 22px/1 var(--ff);cursor:pointer}
+.tbox{border:2px solid var(--org);border-radius:14px;padding:12px;margin-bottom:12px;background:color-mix(in srgb,var(--org) 6%,var(--card));display:grid;gap:8px}
+.tbh{display:flex;align-items:center;gap:10px}.tbh>div{flex:1}.tbh b{display:block;font-size:16px}.tbh small{color:var(--mut);font-size:13px}
+.cow{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
+.ctop{display:flex;align-items:baseline;gap:10px}.ctop b{font:700 26px/1.1 var(--fc)}.ctop em{font-style:normal;color:var(--acc);font-weight:700}
+.cinf{font-size:14px;color:var(--mut);margin:2px 0 10px;display:flex;align-items:center;gap:8px}
+.cbt{display:grid;grid-template-columns:1.3fr 1fr;gap:8px}.cbt .btn{min-height:48px;padding:8px;font-size:15px;white-space:normal}
+.cow.done{background:light-dark(#ECEDEF,#33363B)}.cow.done .cinf{margin-bottom:0}
+.st{font-size:13px;font-weight:700;border-radius:8px;padding:4px 9px;margin-left:auto}
+.st.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.st.alta{background:var(--soft);color:var(--mut)}
+.undo{margin-left:auto;border:0;background:none;color:var(--acc);font:600 13px var(--ff);text-decoration:underline;cursor:pointer;padding:6px}
 .insbox{display:grid;gap:6px}
 .mini{font-size:12px;color:var(--mut);margin-top:4px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -320,8 +330,8 @@ $('#c-save').onclick=()=>{cfg={tambo:$('#c-tambo').value.trim(),wa:$('#c-wa').va
 const K_AJP='parte-ajustes-pend';
 
 /* ---------- Estado del parte ---------- */
-const blank=()=>({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:iso(new Date()),v:{},partos:[],mastitis:[],secado:[],celos:[],inseminadas:[],entoradas:[],personal:[]});
-let P=LS.get(K_DRAFT,null)||blank();
+const blank=()=>({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:iso(new Date()),v:{},partos:[],mastitis:[],secado:[],celos:[],inseminadas:[],entoradas:[],personal:[],altas:[]});
+let P=LS.get(K_DRAFT,null)||blank();if(!P.altas)P.altas=[];
 const save=()=>{LS.set(K_DRAFT,P);cuentas()};
 
 function plegar(){$$('details.fold').forEach(d=>d.open=d.id==='f-tambo')}
@@ -421,25 +431,32 @@ $('#r-partos').addEventListener('click',e=>{const b=e.target.closest('[data-pdel
 paintPF();
 
 /* ---------- Mastitis: vacas que siguen en tratamiento (del parte anterior) ---------- */
-function enTrat(){
-  // las vacas del parte anterior (el más reciente antes de esta fecha) siguen; se cortan cuando un día no se cargan
+function enTratTodos(){
+  // las vacas del parte anterior (el más reciente antes de esta fecha); siguen mientras se carguen, terminan con "Fin tratamiento"
   const hoy=P.fecha;let prev=null;
   for(const it of lista()){const p=it.data;if(p.id===P.id||!p.fecha||p.fecha>=hoy)continue;if(!prev||p.fecha>prev.fecha)prev=p}
   if(!prev)return [];
   const dd=Math.max(1,Math.round((new Date(hoy+'T12:00')-new Date(prev.fecha+'T12:00'))/864e5));
-  const ya=new Set(P.mastitis.map(r=>String(r.vaca||'').trim())),m=new Map();
-  for(const r of prev.mastitis||[]){const vac=String(r.vaca||'').trim();if(vac&&!ya.has(vac))m.set(vac,{vaca:vac,cuartos:r.cuartos||[],antib:r.antib||'',dia:(parseInt(r.dia)||1)+dd})}
+  const car=new Set(P.mastitis.map(r=>String(r.vaca||'').trim())),alt=new Set((P.altas||[]).map(r=>String(r.vaca).trim())),m=new Map();
+  for(const r of prev.mastitis||[]){const vac=String(r.vaca||'').trim();if(!vac)continue;
+    m.set(vac,{vaca:vac,cuartos:r.cuartos||[],antib:r.antib||'',dia:(parseInt(r.dia)||1)+dd,est:car.has(vac)?'sigue':alt.has(vac)?'fin':''})}
   return [...m.values()].sort((a,b)=>a.vaca.localeCompare(b.vaca,undefined,{numeric:true}));
 }
+const enTrat=()=>enTratTodos().filter(x=>!x.est);
 let SUG=[];
-function paintSug(){const e=$('#sug-mast');if(!e)return;SUG=enTrat();
-  e.innerHTML=SUG.length?`<div class="sug"><div class="sh"><span>Siguen en tratamiento</span>${SUG.length>1?'<button type="button" class="btn sm" data-sugall>Cargar todas</button>':''}</div>`+
-    SUG.map((x,i)=>`<div class="srow"><b>${esc(x.vaca)}</b><span><strong>Día ${x.dia}</strong>${esc([x.cuartos.join(' '),x.antib].filter(Boolean).join(' · '))}</span><button type="button" class="btn ghost sm" data-sug="${i}">Cargar</button></div>`).join('')+'</div>':'';
+function paintSug(){const e=$('#sug-mast');if(!e)return;SUG=enTratTodos();const pend=SUG.filter(x=>!x.est).length;
+  e.innerHTML=SUG.length?`<div class="tbox"><div class="tbh"><div><b>Vacas en tratamiento</b><small>¿Siguen hoy o terminaron?</small></div>${pend>1?'<button type="button" class="btn sm" data-sugall>Siguen todas</button>':''}</div>`+
+    SUG.map((x,i)=>{const inf=esc([x.cuartos.join(' '),x.antib].filter(Boolean).join(' · '));
+      if(x.est)return `<div class="cow done"><div class="ctop"><b>${esc(x.vaca)}</b>${x.est==='sigue'?`<em>Día ${x.dia}</em><span class="st ok">Cargada ✓</span>`:`<span class="st alta">Fin tratamiento</span>`}</div><div class="cinf">${inf}<button type="button" class="undo" data-undo="${i}">Deshacer</button></div></div>`;
+      return `<div class="cow"><div class="ctop"><b>${esc(x.vaca)}</b><em>Día ${x.dia}</em></div><div class="cinf">${inf}</div><div class="cbt"><button type="button" class="btn" data-sug="${i}">Sigue · día ${x.dia}</button><button type="button" class="btn ghost" data-fin="${i}">Fin tratamiento</button></div></div>`}).join('')+'</div>':'';
 }
-function cargarSug(list){for(const x of list)P.mastitis.push({vaca:x.vaca,cuartos:[...x.cuartos],antib:x.antib,dia:String(x.dia)});save();paintRecs('mastitis')}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-dstep]');if(!b)return;const r=P.mastitis[+b.dataset.i];r.dia=String(Math.max(1,(parseInt(r.dia)||1)+ +b.dataset.dstep));save();const inp=b.parentNode.querySelector('input');inp.value=r.dia});
-$('#sug-mast').addEventListener('click',e=>{const a=e.target.closest('[data-sugall]');if(a){cargarSug(SUG);toast('Cargadas las vacas en tratamiento');return}
-  const b=e.target.closest('[data-sug]');if(b)cargarSug([SUG[+b.dataset.sug]])});
+function cargarSug(list){for(const x of list)if(!x.est)P.mastitis.push({vaca:x.vaca,cuartos:[...x.cuartos],antib:x.antib,dia:String(x.dia)});save();paintRecs('mastitis')}
+$('#sug-mast').addEventListener('click',e=>{
+  if(e.target.closest('[data-sugall]')){cargarSug(SUG);toast('Siguen todas en tratamiento');return}
+  const b=e.target.closest('[data-sug]');if(b){cargarSug([SUG[+b.dataset.sug]]);return}
+  const f=e.target.closest('[data-fin]');if(f){P.altas.push({vaca:SUG[+f.dataset.fin].vaca});save();paintRecs('mastitis');return}
+  const u=e.target.closest('[data-undo]');if(u){const v=SUG[+u.dataset.undo].vaca;P.mastitis=P.mastitis.filter(r=>String(r.vaca).trim()!==v);P.altas=P.altas.filter(r=>r.vaca!==v);save();paintRecs('mastitis')}
+});
 
 function paintRecs(t){$('#r-'+t).innerHTML=P[t].length?P[t].map((r,i)=>`<div class="rec">${recHTML(t,r,i)}</div>`).join(''):`<p class="empty">Ninguno hoy</p>`;if(t==='mastitis')paintSug()}
 $$('[data-addrec]').forEach(b=>b.onclick=()=>{const t=b.dataset.addrec;P[t].push(DEF[t]());save();paintRecs(t);const ins=$$(`#r-${t} [data-f=vaca]`);ins[ins.length-1].focus()});
@@ -468,8 +485,8 @@ function cuentas(){
   const tv=num(v('tam.alto.v'))+num(v('tam.bajo.v')),tl=num(v('tam.alto.l'))+num(v('tam.bajo.l'));
   setFold('tambo',tv||tl?[tv&&fmt(tv)+' vacas',tl&&fmt(tl)+' L'].filter(Boolean).join(' · '):'',v('tam.alto.v')&&v('tam.alto.l'));
   const nm=P.mastitis.filter(r=>r.vaca).length,ns=P.secado.filter(r=>r.vaca).length;
-  const nt=enTrat().length;
-  setFold('mastitis',[nm&&nm+(nm>1?' vacas':' vaca'),nt&&nt+' siguen en trat.'].filter(Boolean).join(' · '),nm&&!nt);
+  const nt=enTrat().length,na=(P.altas||[]).length;
+  setFold('mastitis',[nm&&nm+(nm>1?' vacas':' vaca'),na&&na+' fin trat.',nt&&nt+' por revisar'].filter(Boolean).join(' · '),(nm||na)&&!nt);
   setFold('secado',ns?ns+(ns>1?' vacas':' vaca'):'',ns);
   setFold('obs',v('obs')?'Con nota':'',v('obs'));
   for(const k of ['inseminadas','entoradas','celos']){const e=$('#rtc-'+k);if(e)e.textContent=P[k].length?String(P[k].length):''}
@@ -504,7 +521,7 @@ function resumen(p){
   if(p.inseminadas.length)rp.push('Inseminadas: '+p.inseminadas.map(x=>x.vaca+(x.toro||x.ins?' ('+[x.toro,x.ins].filter(Boolean).join(', ')+')':'')).join(', '));
   if(p.entoradas.length)rp.push('Entoradas: '+p.entoradas.map(x=>x.vaca).join(', '));
   if(rp.length)L.push('*Reproducción*',...rp,'');
-  if(p.mastitis.length){L.push('*Mastitis*');p.mastitis.forEach(r=>L.push(`Vaca ${r.vaca||'?'}${r.cuartos.length?' · '+r.cuartos.join(' '):''}${r.antib?' · '+r.antib:''} · día ${r.dia}`));L.push('')}
+  if(p.mastitis.length||(p.altas||[]).length){L.push('*Mastitis*');p.mastitis.forEach(r=>L.push(`Vaca ${r.vaca||'?'}${r.cuartos.length?' · '+r.cuartos.join(' '):''}${r.antib?' · '+r.antib:''} · día ${r.dia}`));if((p.altas||[]).length)L.push('Fin de tratamiento: '+p.altas.map(a=>a.vaca).join(', '));L.push('')}
   if(p.secado.length){L.push('*Secado*');p.secado.forEach(r=>L.push(`Vaca ${r.vaca||'?'}${r.prod?' · '+r.prod:''}`));L.push('')}
   if(p.personal.length)L.push('*Personal:* '+p.personal.join(', '));
   if(v('obs'))L.push('*Obs.:* '+v('obs'));
@@ -551,7 +568,7 @@ function imagen(p){
       card(title,96+lines.length*48,Y=>lines.forEach((l,i)=>T(l,PAD+14,Y+28+i*48,'500 32px '+F,INK)))};
     lista('Partos',p.partos.map(r=>`Vaca ${r.vaca||'?'} · ${r.tipo}${r.sexo||r.ternero?' · '+[r.sexo,r.ternero].filter(Boolean).join(' '):''}`));
     lista('Reproducción',[p.celos.length&&'Celos: '+p.celos.map(a=>a.vaca).join(', '),p.inseminadas.length&&'Inseminadas: '+p.inseminadas.map(a=>a.vaca+(a.toro||a.ins?' ('+[a.toro,a.ins].filter(Boolean).join(', ')+')':'')).join(', '),p.entoradas.length&&'Entoradas: '+p.entoradas.map(a=>a.vaca).join(', ')]);
-    lista('Mastitis',p.mastitis.map(r=>`Vaca ${r.vaca}${r.cuartos.length?' · '+r.cuartos.join(' '):''}${r.antib?' · '+r.antib:''} · día ${r.dia}`));
+    lista('Mastitis',[...p.mastitis.map(r=>`Vaca ${r.vaca}${r.cuartos.length?' · '+r.cuartos.join(' '):''}${r.antib?' · '+r.antib:''} · día ${r.dia}`),(p.altas||[]).length&&'Fin de tratamiento: '+p.altas.map(a=>a.vaca).join(', ')]);
     lista('Secado',p.secado.map(r=>`Vaca ${r.vaca}${r.prod?' · '+r.prod:''}`));
     lista('Observaciones',[v('obs')]);
     y+=40;
@@ -572,7 +589,7 @@ function mandar(p){
 
 /* ---------- Envío: historial local + planilla (cola sin señal) + WhatsApp ---------- */
 function clean(p){const c=JSON.parse(JSON.stringify(p));c.partos=c.partos.filter(r=>r.vaca||r.ternero);c.mastitis=c.mastitis.filter(r=>r.vaca);c.secado=c.secado.filter(r=>r.vaca);return c}
-function vacio(p){return !Object.values(p.v).some(x=>String(x).trim())&&!['partos','mastitis','secado','celos','inseminadas','entoradas'].some(k=>p[k].length)}
+function vacio(p){return !Object.values(p.v).some(x=>String(x).trim())&&!['partos','mastitis','secado','celos','inseminadas','entoradas','altas'].some(k=>(p[k]||[]).length)}
 async function subir(){
   if(!cfg.hoja||!navigator.onLine)return;
   if(LS.get(K_AJP,0)){try{await fetch(cfg.hoja,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({clave:cfg.clave,ajustes:{pers:cfg.pers,toros:cfg.toros||'',ins:cfg.ins||'',antib:cfg.antib||'',sec:cfg.sec||''}})});LS.set(K_AJP,0)}catch(e){}}
@@ -629,7 +646,7 @@ $('#hist').onclick=e=>{
   if(ed){const it=LIST[+ed.dataset.ed];
     if(!vacio(P)&&P.id!==it.data.id&&!confirm('Tenés un parte a medio cargar. ¿Dejarlo de lado para corregir el del '+dmy(it.data.fecha)+'?'))return;
     P=JSON.parse(JSON.stringify(it.data));P.corregido=true;
-    for(const t of ['partos','mastitis','secado','celos','inseminadas','entoradas','personal'])P[t]=P[t]||[];
+    for(const t of ['partos','mastitis','secado','celos','inseminadas','entoradas','personal','altas'])P[t]=P[t]||[];
     save();paintAll();menu(false);window.scrollTo({top:0});return}
   const bo=e.target.closest('[data-bo]');
   if(bo){const it=LIST[+bo.dataset.bo];
