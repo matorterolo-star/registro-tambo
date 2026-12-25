@@ -71,6 +71,8 @@ textarea{min-height:70px;resize:vertical}
 .sug .sh span{flex:1}
 .srow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
 .srow b{font:700 22px/1 var(--fc);min-width:52px}.srow span{flex:1;font-size:14px;color:var(--mut);line-height:1.3}.srow strong{display:block;color:var(--acc);font-size:15px}
+.step{display:flex;gap:6px}.step input{min-width:0;flex:1;padding:4px}
+.step button{flex:none;width:46px;min-height:46px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:700 22px/1 var(--ff);cursor:pointer}
 .insbox{display:grid;gap:6px}
 .mini{font-size:12px;color:var(--mut);margin-top:4px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -377,7 +379,7 @@ function recHTML(t,r,i){
     <div><label>Caravana del ternero</label><input inputmode="numeric" value="${esc(r.ternero)}" data-rec="${t}" data-i="${i}" data-f="ternero"></div></div>`;
   if(t==='mastitis')return head+`<div><label>Cuartos</label>${segH(t,i,'cuartos',['DD','DI','TD','TI'],r.cuartos,'q')}</div>
     <div class="r2"><div><label>Antibiótico</label><input list="dl-antib" autocomplete="off" value="${esc(r.antib)}" data-rec="${t}" data-i="${i}" data-f="antib" placeholder="Escribí y elegí"></div>
-    <div><label>Día de tratamiento</label>${segH(t,i,'dia',['1','2','3','4','5'],r.dia,'q')}</div></div>`;
+    <div><label>Día de tratamiento</label><div class="step"><button type="button" data-dstep="-1" data-i="${i}" aria-label="Un día menos">−</button><input class="nm" inputmode="numeric" value="${esc(r.dia)}" data-rec="${t}" data-i="${i}" data-f="dia"><button type="button" data-dstep="1" data-i="${i}" aria-label="Un día más">+</button></div></div></div>`;
   return head+`<div><label>Producto de secado</label><input list="dl-sec" autocomplete="off" value="${esc(r.prod)}" data-rec="${t}" data-i="${i}" data-f="prod" placeholder="Escribí y elegí"></div>`;
 }
 /* ---------- Partos: formulario que se agrega a la lista y queda pronto para otra vaca ---------- */
@@ -419,15 +421,15 @@ $('#r-partos').addEventListener('click',e=>{const b=e.target.closest('[data-pdel
 paintPF();
 
 /* ---------- Mastitis: vacas que siguen en tratamiento (del parte anterior) ---------- */
-const TRAT=()=>Math.max(1,parseInt(cfg.dtrat)||4);
 function enTrat(){
-  const hoy=P.fecha,map=new Map();
-  for(const it of lista()){const p=it.data;if(p.id===P.id||!p.fecha||p.fecha>=hoy)continue;
-    const dd=Math.round((new Date(hoy+'T12:00')-new Date(p.fecha+'T12:00'))/864e5);if(dd<1||dd>TRAT())continue;
-    for(const r of p.mastitis||[]){const vac=String(r.vaca||'').trim();if(!vac)continue;const prev=map.get(vac);
-      if(!prev||p.fecha>prev.fecha)map.set(vac,{vaca:vac,cuartos:r.cuartos||[],antib:r.antib||'',dia:(parseInt(r.dia)||1)+dd,fecha:p.fecha})}}
-  const ya=new Set(P.mastitis.map(r=>String(r.vaca||'').trim()));
-  return [...map.values()].filter(x=>x.dia<=TRAT()&&!ya.has(x.vaca)).sort((a,b)=>a.vaca.localeCompare(b.vaca,undefined,{numeric:true}));
+  // las vacas del parte anterior (el más reciente antes de esta fecha) siguen; se cortan cuando un día no se cargan
+  const hoy=P.fecha;let prev=null;
+  for(const it of lista()){const p=it.data;if(p.id===P.id||!p.fecha||p.fecha>=hoy)continue;if(!prev||p.fecha>prev.fecha)prev=p}
+  if(!prev)return [];
+  const dd=Math.max(1,Math.round((new Date(hoy+'T12:00')-new Date(prev.fecha+'T12:00'))/864e5));
+  const ya=new Set(P.mastitis.map(r=>String(r.vaca||'').trim())),m=new Map();
+  for(const r of prev.mastitis||[]){const vac=String(r.vaca||'').trim();if(vac&&!ya.has(vac))m.set(vac,{vaca:vac,cuartos:r.cuartos||[],antib:r.antib||'',dia:(parseInt(r.dia)||1)+dd})}
+  return [...m.values()].sort((a,b)=>a.vaca.localeCompare(b.vaca,undefined,{numeric:true}));
 }
 let SUG=[];
 function paintSug(){const e=$('#sug-mast');if(!e)return;SUG=enTrat();
@@ -435,6 +437,7 @@ function paintSug(){const e=$('#sug-mast');if(!e)return;SUG=enTrat();
     SUG.map((x,i)=>`<div class="srow"><b>${esc(x.vaca)}</b><span><strong>Día ${x.dia}</strong>${esc([x.cuartos.join(' '),x.antib].filter(Boolean).join(' · '))}</span><button type="button" class="btn ghost sm" data-sug="${i}">Cargar</button></div>`).join('')+'</div>':'';
 }
 function cargarSug(list){for(const x of list)P.mastitis.push({vaca:x.vaca,cuartos:[...x.cuartos],antib:x.antib,dia:String(x.dia)});save();paintRecs('mastitis')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-dstep]');if(!b)return;const r=P.mastitis[+b.dataset.i];r.dia=String(Math.max(1,(parseInt(r.dia)||1)+ +b.dataset.dstep));save();const inp=b.parentNode.querySelector('input');inp.value=r.dia});
 $('#sug-mast').addEventListener('click',e=>{const a=e.target.closest('[data-sugall]');if(a){cargarSug(SUG);toast('Cargadas las vacas en tratamiento');return}
   const b=e.target.closest('[data-sug]');if(b)cargarSug([SUG[+b.dataset.sug]])});
 
