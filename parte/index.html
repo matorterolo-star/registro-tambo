@@ -522,7 +522,8 @@ function resumen(p){
   if(p.entoradas.length)rp.push('Entoradas: '+p.entoradas.map(x=>x.vaca).join(', '));
   if(rp.length)L.push('*Reproducción*',...rp,'');
   if(p.mastitis.length||(p.altas||[]).length){L.push('*Mastitis*');p.mastitis.forEach(r=>L.push(`Vaca ${r.vaca||'?'}${r.cuartos.length?' · '+r.cuartos.join(' '):''}${r.antib?' · '+r.antib:''} · día ${r.dia}`));if((p.altas||[]).length)L.push('Fin de tratamiento: '+p.altas.map(a=>a.vaca).join(', '));L.push('')}
-  if(p.secado.length){L.push('*Secado*');p.secado.forEach(r=>L.push(`Vaca ${r.vaca||'?'}${r.prod?' · '+r.prod:''}`));L.push('')}
+  if(p.secado.length){const g={};p.secado.forEach(r=>{const k=r.prod||'Sin producto';(g[k]=g[k]||[]).push(String(r.vaca))});
+    L.push(`*Secado · ${p.secado.length} ${p.secado.length>1?'vacas':'vaca'}*`);for(const [k,v] of Object.entries(g))L.push(`${k}: ${v.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(', ')}`);L.push('')}
   if(p.personal.length)L.push('*Personal:* '+p.personal.join(', '));
   if(v('obs'))L.push('*Obs.:* '+v('obs'));
   return L.join('\n').replace(/\n{3,}/g,'\n\n').trim();
@@ -569,7 +570,8 @@ function imagen(p){
     lista('Partos',p.partos.map(r=>`Vaca ${r.vaca||'?'} · ${r.tipo}${r.sexo||r.ternero?' · '+[r.sexo,r.ternero].filter(Boolean).join(' '):''}`));
     lista('Reproducción',[p.celos.length&&'Celos: '+p.celos.map(a=>a.vaca).join(', '),p.inseminadas.length&&'Inseminadas: '+p.inseminadas.map(a=>a.vaca+(a.toro||a.ins?' ('+[a.toro,a.ins].filter(Boolean).join(', ')+')':'')).join(', '),p.entoradas.length&&'Entoradas: '+p.entoradas.map(a=>a.vaca).join(', ')]);
     lista('Mastitis',[...p.mastitis.map(r=>`Vaca ${r.vaca}${r.cuartos.length?' · '+r.cuartos.join(' '):''}${r.antib?' · '+r.antib:''} · día ${r.dia}`),(p.altas||[]).length&&'Fin de tratamiento: '+p.altas.map(a=>a.vaca).join(', ')]);
-    lista('Secado',p.secado.map(r=>`Vaca ${r.vaca}${r.prod?' · '+r.prod:''}`));
+    {const g={};p.secado.forEach(r=>{const k=r.prod||'Sin producto';(g[k]=g[k]||[]).push(String(r.vaca))});
+     lista('Secado · '+p.secado.length+(p.secado.length>1?' vacas':' vaca'),Object.entries(g).map(([k,v])=>`${k}: ${v.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(', ')}`));}
     lista('Observaciones',[v('obs')]);
     y+=40;
     if(p.personal.length)T('Personal: '+p.personal.join(', '),PAD,y,'500 28px '+F,MUT);
