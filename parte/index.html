@@ -432,7 +432,7 @@ function enTrat(){
 let SUG=[];
 function paintSug(){const e=$('#sug-mast');if(!e)return;SUG=enTrat();
   e.innerHTML=SUG.length?`<div class="sug"><div class="sh"><span>Siguen en tratamiento</span>${SUG.length>1?'<button type="button" class="btn sm" data-sugall>Cargar todas</button>':''}</div>`+
-    SUG.map((x,i)=>`<div class="srow"><b>${esc(x.vaca)}</b><span><strong>Día ${x.dia} de ${TRAT()}</strong>${esc([x.cuartos.join(' '),x.antib].filter(Boolean).join(' · '))}</span><button type="button" class="btn ghost sm" data-sug="${i}">Cargar</button></div>`).join('')+'</div>':'';
+    SUG.map((x,i)=>`<div class="srow"><b>${esc(x.vaca)}</b><span><strong>Día ${x.dia}</strong>${esc([x.cuartos.join(' '),x.antib].filter(Boolean).join(' · '))}</span><button type="button" class="btn ghost sm" data-sug="${i}">Cargar</button></div>`).join('')+'</div>':'';
 }
 function cargarSug(list){for(const x of list)P.mastitis.push({vaca:x.vaca,cuartos:[...x.cuartos],antib:x.antib,dia:String(x.dia)});save();paintRecs('mastitis')}
 $('#sug-mast').addEventListener('click',e=>{const a=e.target.closest('[data-sugall]');if(a){cargarSug(SUG);toast('Cargadas las vacas en tratamiento');return}
