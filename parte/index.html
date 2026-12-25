@@ -554,7 +554,13 @@ function imagen(p){
     // tambo: tres números grandes
     const tv=num(v('tam.alto.v'))+num(v('tam.bajo.v')),tl=num(v('tam.alto.l'))+num(v('tam.bajo.l'));
     if(tv||tl){
-      card('Tambo',250,Y=>{const bw=(W-2*PAD-2*16-28)/3;[[tv?fmt(tv):'–','vacas en ordeñe'],[tl?fmt(tl):'–','litros'],[tv&&tl?fmt(tl/tv):'–','litros por vaca']].forEach(([n,l],i)=>{const X=PAD+14+i*(bw+14);R(X,Y,bw,140,20,SOFT);T(n,X+bw/2,Y+82,'700 70px '+FC,TM.NUM,'center');T(l,X+bw/2,Y+120,'500 26px '+F,MUT,'center')})});
+      // litros por vaca del parte anterior, para comparar
+      let cmp=null;{let prev=null;for(const it of partesTodos()){const q=it.data;if(q.id===p.id||!q.fecha||q.fecha>=p.fecha)continue;if(!prev||q.fecha>prev.fecha)prev=q}
+        if(prev&&tv&&tl){const pv=num(prev.v['tam.alto.v'])+num(prev.v['tam.bajo.v']),pl=num(prev.v['tam.alto.l'])+num(prev.v['tam.bajo.l']);
+          if(pv&&pl){const d=Math.round((tl/tv-pl/pv)*10)/10,dd=Math.round((new Date(p.fecha+'T12:00')-new Date(prev.fecha+'T12:00'))/864e5);
+            cmp={d,txt:(d>0?'▲ ':d<0?'▼ ':'= ')+(d?fmt(Math.abs(d)):'')+(dd===1?' vs ayer':' vs '+dmy(prev.fecha).slice(0,5)),col:d>0?'#2E7D4F':d<0?'#B3261E':MUT}}}}
+      card('Tambo',250,Y=>{const bw=(W-2*PAD-2*16-28)/3;[[tv?fmt(tv):'–','vacas en ordeñe'],[tl?fmt(tl):'–','litros'],[tv&&tl?fmt(tl/tv):'–','litros por vaca']].forEach(([n,l],i)=>{const X=PAD+14+i*(bw+14);R(X,Y,bw,140,20,SOFT);T(n,X+bw/2,Y+82,'700 70px '+FC,TM.NUM,'center');T(l,X+bw/2,Y+120,'500 26px '+F,MUT,'center');
+        if(i===2&&cmp){x.font='700 26px '+F;const t=(cmp.d>0?'▲ ':cmp.d<0?'▼ ':'=')+(cmp.d?fmt(Math.abs(cmp.d)):''),w=x.measureText(t).width+24;R(X+bw-w-8,Y-18,w,40,20,cmp.col);T(t,X+bw-8-w/2,Y+11,'700 26px '+F,'#fff','center')}})});
     }
     // tablas alto / bajo
     const tabla=(title,rows,unit)=>{rows=rows.filter(r=>r[1]||r[2]);if(!rows.length)return;
@@ -624,6 +630,7 @@ $('#nuevo').onclick=()=>{if(!vacio(P)&&!P.corregido&&!confirm('¿Borrar lo carga
 
 /* Lista compartida: lo de la planilla (todos los teléfonos) + lo de este teléfono que todavía no subió */
 let LIST=[];
+function partesTodos(){return lista()}
 function lista(){
   const loc=LS.get(K_HIST,[]),rem=LS.get(K_REM,null),del=new Set(LS.get(K_DEL,[])),m=new Map();
   if(rem)rem.forEach(p=>{if(!del.has(p.id))m.set(p.id,{data:p,subido:true})});
