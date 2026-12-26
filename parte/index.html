@@ -253,8 +253,12 @@ details.card>summary,.fold>summary{text-transform:none!important;font:700 20px/1
 
   <details class="card fold" id="f-secado">
     <summary><span class="t">Secado</span><span class="cnt" id="cnt-secado"></span><span class="okc" aria-hidden="true">✓</span></summary>
-    <p class="addrow"><button type="button" class="btn ghost sm" data-addrec="secado">+ Vaca a secar</button></p>
-    <div class="recs" id="r-secado"></div>
+    <div class="rpanel">
+      <label class="mini">Pomo de secado</label><div class="chips" id="ch-sec"></div>
+      <label class="mini">Vaca a secar</label>
+      <div class="add"><input inputmode="numeric" placeholder="Vaca nº" data-list="secado" enterkeyhint="next"><button type="button" class="btn" data-addto="secado">Agregar</button></div>
+      <div class="pills" id="l-secado"></div>
+    </div>
   </details>
 
   <details class="card fold" id="f-personal">
@@ -338,7 +342,7 @@ function plegar(){$$('details.fold').forEach(d=>d.open=d.id==='f-tambo')}
 function paintAll(){
   $('#fecha').value=P.fecha;paintDQ();
   $$('[data-k]').forEach(i=>{i.value=P.v[i.dataset.k]??''});
-  for(const t of ['mastitis','secado'])paintRecs(t);
+  paintRecs('mastitis');paintList('secado');
   paintPartos();
   for(const t of ['celos','inseminadas','entoradas'])paintList(t);
   paintWho();totals();cuentas();
@@ -357,11 +361,13 @@ function totals(){
 
 /* ---------- Listas simples: celos, inseminadas, entoradas ---------- */
 function paintList(t){
-  const L=P[t];$('#l-'+t).innerHTML=L.length?L.map((x,i)=>`<span class="pill">${esc(x.vaca)}${x.toro||x.ins?`<small>${esc([x.toro,x.ins].filter(Boolean).join(' · '))}</small>`:''}<button type="button" aria-label="Quitar ${esc(x.vaca)}" data-rm="${t}" data-i="${i}">×</button></span>`).join(''):'';
+  const L=P[t],sub=x=>t==='secado'?(lst(cfg.sec).length>1||!x.prod||x.prod!==lst(cfg.sec)[0]?x.prod||'':''):[x.toro,x.ins].filter(Boolean).join(' · ');
+  $('#l-'+t).innerHTML=L.length?L.map((x,i)=>`<span class="pill">${esc(x.vaca)}${sub(x)?`<small>${esc(sub(x))}</small>`:''}<button type="button" aria-label="Quitar ${esc(x.vaca)}" data-rm="${t}" data-i="${i}">×</button></span>`).join(''):'';
 }
 function addTo(t){
   const inp=$(`[data-list="${t}"]`),vaca=inp.value.trim();if(!vaca){inp.focus();return}
   const o={vaca};if(t==='inseminadas'){const sl=selIns();o.toro=sl.toro;o.ins=sl.ins}
+  if(t==='secado')o.prod=selSec();
   P[t].push(o);inp.value='';save();paintList(t);inp.focus();
 }
 $$('[data-addto]').forEach(b=>b.onclick=()=>addTo(b.dataset.addto));
@@ -373,7 +379,15 @@ function selIns(){const s=LS.get(K_SEL,{toro:'',ins:''});
   if(!lst(cfg.toros).length){const i=$('#ch-toro input');if(i)s.toro=i.value.trim()}
   if(!lst(cfg.ins).length){const i=$('#ch-ins input');if(i)s.ins=i.value.trim()}
   LS.set(K_SEL,s);return s}
-function paintChips(){const s=LS.get(K_SEL,{toro:'',ins:''});
+/* Pomo de secado: queda fijo arriba (el primero de la lista por defecto) y se agregan vacas */
+const K_SSEC='parte-sec-sel';
+function selSec(){const L=lst(cfg.sec);if(!L.length){const i=$('#ch-sec input');return i?i.value.trim():''}let v=LS.get(K_SSEC,'');if(!L.includes(v))v=L[0];return v}
+function paintSec(){const L=lst(cfg.sec),e=$('#ch-sec');if(!e)return;
+  if(!L.length){e.innerHTML=`<input placeholder="Pomo" value="${esc(LS.get(K_SSEC,''))}">`;return}
+  const v=selSec();e.innerHTML=L.map(n=>`<button type="button" data-sec="${esc(n)}" aria-pressed="${n===v}">${esc(n)}</button>`).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sec]');if(!b)return;LS.set(K_SSEC,b.dataset.sec);paintSec()});
+document.addEventListener('input',e=>{if(e.target.closest('#ch-sec'))LS.set(K_SSEC,e.target.value)});
+function paintChips(){paintSec();const s=LS.get(K_SEL,{toro:'',ins:''});
   for(const [id,k,ph] of [['#ch-toro','toros','Toro'],['#ch-ins','ins','Inseminador']]){const L=lst(cfg[k]),f=k==='toros'?'toro':'ins';
     $(id).innerHTML=L.length?L.map(n=>`<button type="button" data-chip="${f}" data-n="${esc(n)}" aria-pressed="${s[f]===n}">${esc(n)}</button>`).join(''):`<input placeholder="${ph}" value="${esc(s[f])}">`}}
 document.addEventListener('click',e=>{const c=e.target.closest('[data-chip]');if(!c)return;const s=LS.get(K_SEL,{toro:'',ins:''}),f=c.dataset.chip;s[f]=s[f]===c.dataset.n?'':c.dataset.n;LS.set(K_SEL,s);paintChips()});
