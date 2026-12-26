@@ -583,7 +583,7 @@ function imagen(p){
           if(pv&&pl){const d=Math.round((tl/tv-pl/pv)*10)/10,dd=Math.round((new Date(p.fecha+'T12:00')-new Date(prev.fecha+'T12:00'))/864e5);
             cmp={d,txt:(d>0?'▲ ':d<0?'▼ ':'= ')+(d?fmt(Math.abs(d)):'')+(dd===1?' vs ayer':' vs '+dmy(prev.fecha).slice(0,5)),col:d>0?'#2E7D4F':d<0?'#B3261E':MUT}}}}
       card('Tambo',250,Y=>{const bw=(W-2*PAD-2*16-28)/3,th=140;[[tv?fmt(tv):'–','vacas en ordeñe'],[tl?fmt(tl):'–','litros'],[tv&&tl?fmt(tl/tv):'–','litros por vaca']].forEach(([n,l],i)=>{const X=PAD+14+i*(bw+14);R(X,Y,bw,th,20,SOFT);T(n,X+bw/2,Y+82,'700 70px '+FC,TM.NUM,'center');T(l,X+bw/2,Y+120,'500 26px '+F,MUT,'center');
-        if(i===2&&cmp){x.font='700 26px '+F;const t=(cmp.d>0?'▲ ':cmp.d<0?'▼ ':'=')+(cmp.d?fmt(Math.abs(cmp.d)):''),w=x.measureText(t).width+24;R(X+bw-w-8,Y-18,w,40,20,cmp.col);T(t,X+bw-8-w/2,Y+11,'700 26px '+F,'#fff','center')}})});
+        if(i===2&&cmp&&Math.abs(cmp.d)>0.5){x.font='700 26px '+F;const t=(cmp.d>0?'▲ ':cmp.d<0?'▼ ':'=')+(cmp.d?fmt(Math.abs(cmp.d)):''),w=x.measureText(t).width+24;R(X+bw-w-8,Y-18,w,40,20,cmp.col);T(t,X+bw-8-w/2,Y+11,'700 26px '+F,'#fff','center')}})});
     }
     // tablas alto / bajo
     const tabla=(title,rows,unit,heads=['ALTO','BAJO'])=>{rows=rows.filter(r=>r.slice(1).some(Boolean));if(!rows.length)return;
