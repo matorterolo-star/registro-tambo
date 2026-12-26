@@ -582,24 +582,26 @@ function imagen(p){
         if(prev&&tv&&tl){const pv=num(prev.v['tam.alto.v'])+num(prev.v['tam.bajo.v']),pl=num(prev.v['tam.alto.l'])+num(prev.v['tam.bajo.l']);
           if(pv&&pl){const d=Math.round((tl/tv-pl/pv)*10)/10,dd=Math.round((new Date(p.fecha+'T12:00')-new Date(prev.fecha+'T12:00'))/864e5);
             cmp={d,txt:(d>0?'▲ ':d<0?'▼ ':'= ')+(d?fmt(Math.abs(d)):'')+(dd===1?' vs ayer':' vs '+dmy(prev.fecha).slice(0,5)),col:d>0?'#2E7D4F':d<0?'#B3261E':MUT}}}}
-      const ex=[v('tam.trat.v')&&'+ '+v('tam.trat.v')+' en tratamiento',v('tam.cal.v')&&'+ '+v('tam.cal.v')+' en calostro'].filter(Boolean);
-      card('Tambo',ex.length?250+ex.length*34:250,Y=>{const bw=(W-2*PAD-2*16-28)/3,th=140+ex.length*34;[[tv?fmt(tv):'–','vacas en ordeñe'],[tl?fmt(tl):'–','litros'],[tv&&tl?fmt(tl/tv):'–','litros por vaca']].forEach(([n,l],i)=>{const X=PAD+14+i*(bw+14);R(X,Y,bw,th,20,SOFT);T(n,X+bw/2,Y+82,'700 70px '+FC,TM.NUM,'center');T(l,X+bw/2,Y+120,'500 26px '+F,MUT,'center');
-        if(i===0)ex.forEach((t,k)=>T(t,X+bw/2,Y+158+k*34,'700 24px '+F,'#C85A0C','center'));
+      card('Tambo',250,Y=>{const bw=(W-2*PAD-2*16-28)/3,th=140;[[tv?fmt(tv):'–','vacas en ordeñe'],[tl?fmt(tl):'–','litros'],[tv&&tl?fmt(tl/tv):'–','litros por vaca']].forEach(([n,l],i)=>{const X=PAD+14+i*(bw+14);R(X,Y,bw,th,20,SOFT);T(n,X+bw/2,Y+82,'700 70px '+FC,TM.NUM,'center');T(l,X+bw/2,Y+120,'500 26px '+F,MUT,'center');
         if(i===2&&cmp){x.font='700 26px '+F;const t=(cmp.d>0?'▲ ':cmp.d<0?'▼ ':'=')+(cmp.d?fmt(Math.abs(cmp.d)):''),w=x.measureText(t).width+24;R(X+bw-w-8,Y-18,w,40,20,cmp.col);T(t,X+bw-8-w/2,Y+11,'700 26px '+F,'#fff','center')}})});
     }
     // tablas alto / bajo
-    const tabla=(title,rows,unit)=>{rows=rows.filter(r=>r[1]||r[2]);if(!rows.length)return;
-      card(title,92+44+rows.length*62,Y=>{const c1=W*0.5,c2=W*0.76;if(unit)T(unit,W-PAD-14,Y-24,'500 24px '+F,MUT,'right');
-        T('ALTO',c1,Y+8,'700 22px '+F,MUT,'center');T('BAJO',c2,Y+8,'700 22px '+F,MUT,'center');
-        rows.forEach((r,i)=>{const yy=Y+44+i*62;if(i)R(PAD+14,yy-4,W-2*PAD-28,2,0,LINE);T(r[0],PAD+14,yy+42,'600 32px '+F,INK);T(r[1]||'–',c1,yy+44,'700 42px '+FC,r[1]?INK:MUT,'center');T(r[2]||'–',c2,yy+44,'700 42px '+FC,r[2]?INK:MUT,'center')})})};
-    tabla('Detalle del tambo',[['Vacas',v('tam.alto.v'),v('tam.bajo.v')],['Litros',v('tam.alto.l'),v('tam.bajo.l')]]);
+    const tabla=(title,rows,unit,heads=['ALTO','BAJO'])=>{rows=rows.filter(r=>r.slice(1).some(Boolean));if(!rows.length)return;
+      const n=heads.length,cs=({2:[.5,.76],3:[.45,.64,.83],4:[.42,.57,.72,.87]})[n].map(f=>W*f),fs=n>3?36:42;
+      card(title,92+44+rows.length*62,Y=>{if(unit)T(unit,W-PAD-14,Y-24,'500 24px '+F,MUT,'right');
+        heads.forEach((h,j)=>T(h,cs[j],Y+8,'700 '+(n>3?19:22)+'px '+F,MUT,'center'));
+        rows.forEach((r,i)=>{const yy=Y+44+i*62;if(i)R(PAD+14,yy-4,W-2*PAD-28,2,0,LINE);T(r[0],PAD+14,yy+42,'600 32px '+F,INK);
+          cs.forEach((c,j)=>{const val=r[j+1];T(val||'–',c,yy+44,'700 '+fs+'px '+FC,val?INK:MUT,'center')})})})};
+    {const tr=v('tam.trat.v')||v('tam.trat.l'),ca=v('tam.cal.v')||v('tam.cal.l');
+     const hd=['ALTO','BAJO'],rv=['Vacas',v('tam.alto.v'),v('tam.bajo.v')],rl=['Litros',v('tam.alto.l'),v('tam.bajo.l')];
+     if(tr){hd.push('TRATAM.');rv.push(v('tam.trat.v'));rl.push(v('tam.trat.l'))}
+     if(ca){hd.push('CALOSTRO');rv.push(v('tam.cal.v'));rl.push(v('tam.cal.l'))}
+     tabla('Detalle del tambo',[rv,rl],'',hd);}
     tabla('Pastoreo',[['Mañana',v('past.am.alto'),v('past.am.bajo')],['Tarde',v('past.pm.alto'),v('past.pm.bajo')]]);
     tabla('Comida',[['Ración',v('com.racion.alto'),v('com.racion.bajo')],['Silo maíz',v('com.silo.alto'),v('com.silo.bajo')],['Fardos',v('com.fardos.alto'),v('com.fardos.bajo')],['Silopack',v('com.silopack.alto'),v('com.silopack.bajo')]],'kg / unid.');
     // listas de vacas
     const lista=(title,items)=>{items=items.filter(Boolean);if(!items.length)return;const lines=items.flatMap(t=>wrap(t,'500 32px '+F,W-2*PAD-40));
       card(title,96+lines.length*48,Y=>lines.forEach((l,i)=>T(l,PAD+14,Y+28+i*48,'500 32px '+F,INK)))};
-    const vl=(a,b)=>[a&&a+(a==='1'?' vaca':' vacas'),b&&b+' litros'].filter(Boolean).join(' · ');
-    lista('Leche descartada',[(v('tam.trat.v')||v('tam.trat.l'))&&'Tratamiento: '+vl(v('tam.trat.v'),v('tam.trat.l')),(v('tam.cal.v')||v('tam.cal.l'))&&'Calostro: '+vl(v('tam.cal.v'),v('tam.cal.l'))]);
     lista('Partos',p.partos.map(r=>`Vaca ${r.vaca||'?'} · ${r.tipo}${r.sexo||r.ternero?' · '+[r.sexo,r.ternero].filter(Boolean).join(' '):''}`));
     lista('Reproducción',[p.celos.length&&'Celos: '+p.celos.map(a=>a.vaca).join(', '),p.inseminadas.length&&'Inseminadas: '+p.inseminadas.map(a=>a.vaca+(a.toro||a.ins?' ('+[a.toro,a.ins].filter(Boolean).join(', ')+')':'')).join(', '),p.entoradas.length&&'Entoradas: '+p.entoradas.map(a=>a.vaca).join(', ')]);
     lista('Mastitis',[...p.mastitis.map(r=>`Vaca ${r.vaca}${r.cuartos.length?' · '+r.cuartos.join(' '):''}${r.antib?' · '+r.antib:''} · día ${r.dia}`),(p.altas||[]).length&&'Fin de tratamiento: '+p.altas.map(a=>a.vaca).join(', ')]);
