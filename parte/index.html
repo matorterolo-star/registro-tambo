@@ -82,7 +82,8 @@ textarea{min-height:70px;resize:vertical}
 .cow.done{background:light-dark(#ECEDEF,#33363B)}.cow.done .cinf{margin-bottom:0}
 .st{font-size:13px;font-weight:700;border-radius:8px;padding:4px 9px;margin-left:auto}
 .st.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.st.alta{background:var(--soft);color:var(--mut)}
-.undo{margin-left:auto;border:0;background:none;color:var(--acc);font:600 13px var(--ff);text-decoration:underline;cursor:pointer;padding:6px}
+.lk{margin-left:auto;display:flex;gap:4px}.cow.editing{background:var(--card)}.inrec{margin-top:10px}.inrec .hd{display:none!important}
+.undo{border:0;background:none;color:var(--acc);font:600 13px var(--ff);text-decoration:underline;cursor:pointer;padding:6px}
 .insbox{display:grid;gap:6px}
 .mini{font-size:12px;color:var(--mut);margin-top:4px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -95,7 +96,7 @@ textarea{min-height:70px;resize:vertical}
 .pill button{border:0;background:transparent;color:var(--mut);font-size:18px;width:30px;height:30px;cursor:pointer;border-radius:6px}
 .recs{display:flex;flex-direction:column;gap:10px}
 .rec{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);display:grid;gap:8px}
-.rec .r2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.rec .r2{display:grid;grid-template-columns:1fr;gap:10px}
 .rec .hd{display:flex;align-items:center;gap:8px}
 .rec .hd input{flex:1}
 .rec .x{border:1px solid var(--line);background:var(--card);color:var(--bad);border-radius:10px;width:44px;height:46px;font-size:18px;cursor:pointer;flex:none}
@@ -457,11 +458,15 @@ function enTratTodos(){
   return [...m.values()].sort((a,b)=>a.vaca.localeCompare(b.vaca,undefined,{numeric:true}));
 }
 const enTrat=()=>enTratTodos().filter(x=>!x.est);
-let SUG=[];
+let SUG=[],EDIT='';
 function paintSug(){const e=$('#sug-mast');if(!e)return;SUG=enTratTodos();const pend=SUG.filter(x=>!x.est).length;
   e.innerHTML=SUG.length?`<div class="tbox"><div class="tbh"><div><b>Vacas en tratamiento</b><small>¿Siguen hoy o terminaron?</small></div>${pend>1?'<button type="button" class="btn sm" data-sugall>Siguen todas</button>':''}</div>`+
     SUG.map((x,i)=>{const inf=esc([x.cuartos.join(' '),x.antib].filter(Boolean).join(' · '));
-      if(x.est)return `<div class="cow done"><div class="ctop"><b>${esc(x.vaca)}</b>${x.est==='sigue'?`<em>Día ${x.dia}</em><span class="st ok">Cargada ✓</span>`:`<span class="st alta">Fin tratamiento</span>`}</div><div class="cinf">${inf}<button type="button" class="undo" data-undo="${i}">Deshacer</button></div></div>`;
+      if(x.est==='sigue'){const ri=P.mastitis.findIndex(r=>String(r.vaca||'').trim()===x.vaca),r=P.mastitis[ri],ab=EDIT===x.vaca;
+        return `<div class="cow done${ab?' editing':''}"><div class="ctop"><b>${esc(x.vaca)}</b><em>Día ${esc(r.dia)}</em><span class="st ok">Cargada ✓</span></div>
+        <div class="cinf">${esc([(r.cuartos||[]).join(' '),r.antib].filter(Boolean).join(' · '))}<span class="lk"><button type="button" class="undo" data-mod="${esc(x.vaca)}">${ab?'Listo':'Modificar'}</button><button type="button" class="undo" data-undo="${i}">Deshacer</button></span></div>
+        ${ab?`<div class="rec inrec">${recHTML('mastitis',r,ri)}</div>`:''}</div>`}
+      if(x.est)return `<div class="cow done"><div class="ctop"><b>${esc(x.vaca)}</b><span class="st alta">Fin tratamiento</span></div><div class="cinf">${inf}<span class="lk"><button type="button" class="undo" data-undo="${i}">Deshacer</button></span></div></div>`;
       return `<div class="cow"><div class="ctop"><b>${esc(x.vaca)}</b><em>Día ${x.dia}</em></div><div class="cinf">${inf}</div><div class="cbt"><button type="button" class="btn" data-sug="${i}">Sigue · día ${x.dia}</button><button type="button" class="btn ghost" data-fin="${i}">Fin tratamiento</button></div></div>`}).join('')+'</div>':'';
 }
 function cargarSug(list){for(const x of list)if(!x.est)P.mastitis.push({vaca:x.vaca,cuartos:[...x.cuartos],antib:x.antib,dia:String(x.dia)});save();paintRecs('mastitis')}
@@ -469,10 +474,14 @@ $('#sug-mast').addEventListener('click',e=>{
   if(e.target.closest('[data-sugall]')){cargarSug(SUG);toast('Siguen todas en tratamiento');return}
   const b=e.target.closest('[data-sug]');if(b){cargarSug([SUG[+b.dataset.sug]]);return}
   const f=e.target.closest('[data-fin]');if(f){P.altas.push({vaca:SUG[+f.dataset.fin].vaca});save();paintRecs('mastitis');return}
+  const md=e.target.closest('[data-mod]');if(md){EDIT=EDIT===md.dataset.mod?'':md.dataset.mod;paintSug();return}
   const u=e.target.closest('[data-undo]');if(u){const v=SUG[+u.dataset.undo].vaca;P.mastitis=P.mastitis.filter(r=>String(r.vaca).trim()!==v);P.altas=P.altas.filter(r=>r.vaca!==v);save();paintRecs('mastitis')}
 });
 
-function paintRecs(t){$('#r-'+t).innerHTML=P[t].length?P[t].map((r,i)=>`<div class="rec">${recHTML(t,r,i)}</div>`).join(''):`<p class="empty">Ninguno hoy</p>`;if(t==='mastitis')paintSug()}
+function paintRecs(t){
+  const ocultas=t==='mastitis'?new Set(enTratTodos().filter(x=>x.est==='sigue').map(x=>x.vaca)):new Set();
+  const h=P[t].map((r,i)=>ocultas.has(String(r.vaca||'').trim())?'':`<div class="rec">${recHTML(t,r,i)}</div>`).join('');
+  $('#r-'+t).innerHTML=h||(t==='mastitis'&&ocultas.size?'':`<p class="empty">Ninguno hoy</p>`);if(t==='mastitis')paintSug()}
 $$('[data-addrec]').forEach(b=>b.onclick=()=>{const t=b.dataset.addrec;P[t].push(DEF[t]());save();paintRecs(t);const ins=$$(`#r-${t} [data-f=vaca]`);ins[ins.length-1].focus()});
 document.addEventListener('input',e=>{const d=e.target.dataset;if(d&&d.rec){P[d.rec][+d.i][d.f]=e.target.value;save()}});
 document.addEventListener('click',e=>{
@@ -581,12 +590,14 @@ function imagen(p){
       card(title,92+44+rows.length*62,Y=>{const c1=W*0.5,c2=W*0.76;if(unit)T(unit,W-PAD-14,Y-24,'500 24px '+F,MUT,'right');
         T('ALTO',c1,Y+8,'700 22px '+F,MUT,'center');T('BAJO',c2,Y+8,'700 22px '+F,MUT,'center');
         rows.forEach((r,i)=>{const yy=Y+44+i*62;if(i)R(PAD+14,yy-4,W-2*PAD-28,2,0,LINE);T(r[0],PAD+14,yy+42,'600 32px '+F,INK);T(r[1]||'–',c1,yy+44,'700 42px '+FC,r[1]?INK:MUT,'center');T(r[2]||'–',c2,yy+44,'700 42px '+FC,r[2]?INK:MUT,'center')})})};
-    tabla('Detalle del tambo',[['Vacas',v('tam.alto.v'),v('tam.bajo.v')],['Litros',v('tam.alto.l'),v('tam.bajo.l')],['Tratam. (vacas · L)',[v('tam.trat.v'),v('tam.trat.l')].filter(Boolean).join(' · '),''],['Calostro (vacas · L)',[v('tam.cal.v'),v('tam.cal.l')].filter(Boolean).join(' · '),'']]);
+    tabla('Detalle del tambo',[['Vacas',v('tam.alto.v'),v('tam.bajo.v')],['Litros',v('tam.alto.l'),v('tam.bajo.l')]]);
     tabla('Pastoreo',[['Mañana',v('past.am.alto'),v('past.am.bajo')],['Tarde',v('past.pm.alto'),v('past.pm.bajo')]]);
     tabla('Comida',[['Ración',v('com.racion.alto'),v('com.racion.bajo')],['Silo maíz',v('com.silo.alto'),v('com.silo.bajo')],['Fardos',v('com.fardos.alto'),v('com.fardos.bajo')],['Silopack',v('com.silopack.alto'),v('com.silopack.bajo')]],'kg / unid.');
     // listas de vacas
     const lista=(title,items)=>{items=items.filter(Boolean);if(!items.length)return;const lines=items.flatMap(t=>wrap(t,'500 32px '+F,W-2*PAD-40));
       card(title,96+lines.length*48,Y=>lines.forEach((l,i)=>T(l,PAD+14,Y+28+i*48,'500 32px '+F,INK)))};
+    const vl=(a,b)=>[a&&a+(a==='1'?' vaca':' vacas'),b&&b+' litros'].filter(Boolean).join(' · ');
+    lista('Leche descartada',[(v('tam.trat.v')||v('tam.trat.l'))&&'Tratamiento: '+vl(v('tam.trat.v'),v('tam.trat.l')),(v('tam.cal.v')||v('tam.cal.l'))&&'Calostro: '+vl(v('tam.cal.v'),v('tam.cal.l'))]);
     lista('Partos',p.partos.map(r=>`Vaca ${r.vaca||'?'} · ${r.tipo}${r.sexo||r.ternero?' · '+[r.sexo,r.ternero].filter(Boolean).join(' '):''}`));
     lista('Reproducción',[p.celos.length&&'Celos: '+p.celos.map(a=>a.vaca).join(', '),p.inseminadas.length&&'Inseminadas: '+p.inseminadas.map(a=>a.vaca+(a.toro||a.ins?' ('+[a.toro,a.ins].filter(Boolean).join(', ')+')':'')).join(', '),p.entoradas.length&&'Entoradas: '+p.entoradas.map(a=>a.vaca).join(', ')]);
     lista('Mastitis',[...p.mastitis.map(r=>`Vaca ${r.vaca}${r.cuartos.length?' · '+r.cuartos.join(' '):''}${r.antib?' · '+r.antib:''} · día ${r.dia}`),(p.altas||[]).length&&'Fin de tratamiento: '+p.altas.map(a=>a.vaca).join(', ')]);
